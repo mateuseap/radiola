@@ -31,10 +31,15 @@ function picture(at: number): ImageBitmap | null {
   let best: ImageBitmap | null = null, far = 99; for (const [i, b] of open) if (b && Math.abs(i - at) < far) { far = Math.abs(i - at); best = b }
   return best
 }
-function roll(t: number) { // from a picture that covers the window to the frame of the app
+let held: { b: HTMLCanvasElement; t: number } | null = null
+function roll(t: number) {
   const at = Math.round(t * (COUNT[shape] - 1)), b = picture(at), key = `${at} ${W} ${H} ${b?.width}`; if (!b || key === drawn) return
-  drawn = key; const own = b.width / b.height, a = W / H, w = Math.min(1, a / own), h = Math.min(1, own / a), k = soft(t), m = (x: number, y: number) => x + (y - x) * k
-  pen.drawImage(b, m(1 - w, box.x) * b.width, m((1 - h) * 0.7, box.y) * b.height, m(w, box.w) * b.width, m(h, box.h) * b.height, 0, 0, film.width, film.height); film.classList.add('on')
+  drawn = key; paintFilm(b, t); film.classList.add('on')
+  const c = held?.b ?? document.createElement('canvas'); if (c.width !== b.width || c.height !== b.height) { c.width = b.width; c.height = b.height } c.getContext('2d')!.drawImage(b, 0, 0); held = { b: c, t }
+}
+function paintFilm(b: CanvasImageSource & { width: number; height: number }, t: number) { // from a picture that covers the window to the frame of the app
+  const own = b.width / b.height, a = W / H, w = Math.min(1, a / own), h = Math.min(1, own / a), k = soft(t), m = (x: number, y: number) => x + (y - x) * k
+  pen.drawImage(b, m(1 - w, box.x) * b.width, m((1 - h) * 0.7, box.y) * b.height, m(w, box.w) * b.width, m(h, box.h) * b.height, 0, 0, film.width, film.height)
 }
 
 // ---- the words on the wall, and the day
@@ -53,7 +58,8 @@ const ordered = (on: boolean) => { if (room && room.playing !== on) void room.pl
 
 function layout() {
   W = sticky.clientWidth; H = sticky.clientHeight; const css = getComputedStyle(stage), f = frame(W, H, SIZE), was = shape; shape = f.shape; box = f.box; FLY = parseFloat(css.getPropertyValue('--fly')); STEP = parseFloat(css.getPropertyValue('--step'))
-  const k = Math.min(devicePixelRatio || 1, 2, 1920 / Math.max(W, H)); film.width = Math.round(W * k); film.height = Math.round(H * k); drawn = ''; if (was !== shape && fetching) void fetchFilm()
+  const k = Math.min(devicePixelRatio || 1, 2, 1920 / Math.max(W, H)); const fw = Math.round(W * k), fh = Math.round(H * k); if (film.width !== fw || film.height !== fh) { held = held && film.width > 1 ? held : null; film.width = fw; film.height = fh; drawn = ''; if (held) paintFilm(held.b, held.t) } // a new size empties it: what was there goes back at once
+  if (was !== shape && fetching) void fetchFilm()
   const spot = (x: number, y: number) => [((x - box.x) / box.w) * W, ((y - box.y) / box.h) * H], tall = shape === 'tall', [x0, y0] = spot(tall ? 0.085 : 0.296, tall ? 0.13 : 0.1), [x1, y1] = spot(tall ? 0.915 : 0.53, tall ? 0.36 : 0.4), x = Math.max(20, x0), y = Math.max(tall ? 84 : 66, y0), w = Math.min(W - 20, x1) - x, h = Math.max(120, y1 - y)
   Object.assign(wall.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, fontSize: `${clamp(Math.min(w * 0.112, h * 0.2), 20, 62)}px` }); room?.stage.room.words(x, y, w, h); wake()
 }
