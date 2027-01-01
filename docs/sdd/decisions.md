@@ -8,3 +8,4 @@
 6. **Only what has the name of an album goes to the shelf.** Otherwise every video of the browser would be a record.
 7. **Nothing moves, nothing is drawn.** Paused: no cost. Playing: 30 pictures a second of the part that turns. Small windows load half the photograph.
 8. **The page starts the room after two seconds or at the first touch.** The first picture is the same photograph, so nobody waits.
+9. **The room opens as it is.** Saved light, wall and record are in place in the first picture. Movement is only for what changes after that: the cover falls when the record is changed, never when the app opens.

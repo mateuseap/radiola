@@ -50,9 +50,11 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
     if (mips) gl.generateMipmap(gl.TEXTURE_2D)
   }
   const picture = async (name: string, width?: number) => {
-    const r = await fetch(`${base}${name}.webp`)
-    if (!r.ok) throw new Error(name)
-    return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(width ? { resizeWidth: width, resizeQuality: 'high' } : {}) })
+    let data: Blob | null = null
+    for (let i = 0; !data; i++) { // the network may blink
+      try { const r = await fetch(`${base}${name}.webp`); if (!r.ok) throw new Error(name); data = await r.blob() } catch (e) { if (i === 4) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)) }
+    }
+    return createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(width ? { resizeWidth: width, resizeQuality: 'high' } : {}) })
   }
   const load = async (name: string, mips = true, width?: number) => { const p = await picture(name, width), t = texture(mips); fill(t, p, mips); p.close(); return t }
 
@@ -154,7 +156,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
     land() { const t = paint.cover; paint.cover = paint.next; paint.next = t; dirty = true },
     touch() { dirty = true },
     // Returns whether a light is still on its way to where it should be.
-    draw(dt: number, sc: Scene, moving: { deck: boolean; all: boolean; leaves: boolean }): boolean {
+    draw(dt: number, sc: Scene, moving: { deck: boolean; all: boolean; leaves: boolean }, hold = false): boolean {
       if (!set || lost) return true
       let going = false
       for (const n of NAMES) {
@@ -166,7 +168,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
         if (!lit(to) && !lit(now[n]) && n !== 'dial') { gl.deleteTexture(l.plate); gl.deleteTexture(l.bare); set.lights.delete(n) }
       }
       if (!started) { // the first picture is whole or it is nothing
-        if (NAMES.some((n) => lit(sc.tints[n]) && typeof set!.lights.get(n) !== 'object')) return true
+        if (hold || NAMES.some((n) => lit(sc.tints[n]) && typeof set!.lights.get(n) !== 'object')) return true
         started = true; for (const n of NAMES) now[n] = sc.tints[n]; dirty = true
       }
       clock += dt

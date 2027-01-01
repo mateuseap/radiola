@@ -78,9 +78,9 @@ export function backs(discs: { disc: Disc; colours: Palette }[], edges: number[]
 
 // The glass: one place for each player that is open, and the needle on the one that is playing.
 export const places = (n: number) => Array.from({ length: n }, (_, i) => (n === 1 ? 0.5 : 0.17 + (0.66 * i) / (n - 1)))
-let glass: ReturnType<typeof sheet> | null = null // painted many times while the needle moves
+const glasses = new Map<number, ReturnType<typeof sheet>>() // painted many times while the needle moves; the page has two dials, each with its size
 export function dial(sources: Source[], needle: number, clock: string, silence: string, size_ = 1024) {
-  const W = 1536, H = Math.round(W * 0.2816), k = size_ / W, [s, x] = (glass ??= sheet(size_, Math.round(H * k))), at = places(sources.length); x.setTransform(k, 0, 0, k, 0, 0)
+  const W = 1536, H = Math.round(W * 0.2816), k = size_ / W, glass = glasses.get(size_) ?? sheet(size_, Math.round(H * k)), [s, x] = glass, at = places(sources.length); glasses.set(size_, glass); x.setTransform(k, 0, 0, k, 0, 0)
   x.globalAlpha = 1; const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a1c07'); g.addColorStop(0.55, '#5e3110'); g.addColorStop(1, '#2c1505'); x.fillStyle = g; x.fillRect(0, 0, W, H)
   const r = x.createRadialGradient(needle * W, H * 0.6, 10, needle * W, H * 0.6, W * 0.42); r.addColorStop(0, 'rgb(255 170 80 / .5)'); r.addColorStop(1, 'rgb(255 150 60 / 0)'); x.fillStyle = r; x.fillRect(0, 0, W, H)
   x.fillStyle = '#ffc987'; for (let i = 0; i <= 80; i++) { const big = i % 10 === 0; x.globalAlpha = big ? 0.95 : 0.55; x.fillRect(W * (0.06 + (0.88 * i) / 80) - 1.5, H * 0.72, 3, H * (big ? 0.13 : 0.07)) }
