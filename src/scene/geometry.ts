@@ -47,7 +47,7 @@ export function frame(width: number, height: number, plan: { wide: Pick<Camera, 
   const a = width / height, clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
   if (a < 0.95) {
     const own = plan.tall.size[0] / plan.tall.size[1], w = Math.min(1, a / own), h = Math.min(1, own / a)
-    return { shape: 'tall', box: { w, h, x: (1 - w) / 2, y: clamp(0.865 - h, 0, 1 - h) } }
+    return { shape: 'tall', box: { w, h, x: (1 - w) / 2, y: clamp((hero ? 0.8 : 0.865) - h, 0, 1 - h) } }
   }
   const own = plan.wide.size[0] / plan.wide.size[1]
   if (hero) { const w = Math.min(1, a / own), h = Math.min(1, own / a); return { shape: 'hero', box: { w, h, x: 1 - w, y: (1 - h) * 0.72 } } } // the page: the radiola on the right, the wall for the words
