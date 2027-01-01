@@ -441,7 +441,7 @@ for job in JOBS:
             if os.path.exists(f'{OUT}/open/door_{a[0]}-{i:03d}.exr'): continue
             t = 2 * math.pi * i / n; opening(a[0], 0, mo); lb.rotation_euler = vn.rotation_euler = (math.radians(.16) * math.cos(t), math.radians(.16) * math.sin(t), 0); lb.rotation_euler.z = -t; arm.rotation_euler.y = math.radians(.05) * math.sin(t); setup(film, 1, spp); S.cycles.adaptive_threshold = .02; shoot(f'{OUT}/open/door_{a[0]}-{i:03d}.exr')
     elif k == 'needle':                # the picture behind the numbers of the page: the needle at night
-        mo = json.load(open(f'{A}/art/open.json')); dress(mo['night']); set_arm(IN - (IN - END) * .3); m = json.loads(os.environ['MACROS'])[0]; pose(*m[:7], needle(), (2000, 1250)); setup(film, float(os.environ.get('SCALE', 1)), spp); shoot(f'{OUT}/open/needle-000.exr')
+        mo = json.load(open(f'{A}/art/open.json')); dress(mo['night']); set_arm(IN - (IN - END) * .3); m = json.loads(os.environ['MACROS'])[0]; pose(*m[:7], needle(), (2000, 1250)); setup(film, float(os.environ.get('SCALE', 1)), spp); S.cycles.adaptive_threshold = .003; S.cycles.adaptive_min_samples = 600; shoot(f'{OUT}/open/needle-000.exr')
     elif k == 'macros':                # tries of the first picture of the film, all in one go
         mo = json.load(open(f'{A}/art/mood.json')); dress(mo); set_arm(IN - (IN - END) * .12)
         for n, m in enumerate(json.loads(os.environ['MACROS'])): pose(*m[:7], needle()); setup(film, float(os.environ.get('SCALE', .32))); S.view_settings.exposure = math.log2(mo['exposure']) + m[7]; shoot(f'{OUT}/macro-{n}.jpg', False)
