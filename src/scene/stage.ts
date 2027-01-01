@@ -21,8 +21,8 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   if (!room) return null
   const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
   const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, wear: 0, full: 0, steam: 0, time: 0 }
-  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, drawn = '', dust = 0, hour: number | null = null
-  const wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
+  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, tuned = false, shelves = 0, drawn = '', dust = 0, hour: number | null = null
+  const colours = new Map<string, paint.Palette>(), wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
   const calm = () => settings.calm || still.matches
 
   // ---- a new record
@@ -58,7 +58,8 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   }
   function radio(dt: number) {
     const i = sources.findIndex((s) => s.id === now?.source?.id), to = i < 0 ? 0.06 : paint.places(sources.length)[i], far = to - needle
-    needle = Math.abs(far) < 0.0008 || calm() ? to : needle + far * (1 - Math.exp(-dt * 7))
+    needle = Math.abs(far) < 0.0008 || calm() || !now || !tuned ? to : needle + far * (1 - Math.exp(-dt * 7))
+    if (now) tuned = true
     const text = clock(), key = needle.toFixed(4) + text + silence() + sources.map((s) => s.name + s.playing).join()
     if (key !== drawn) { drawn = key; room!.paint('dial', paint.dial(sources, needle, text, silence())) }
     const on = now?.track ? (now.playing ? 1 : 0.62) : 0.3, step = on - scene.power
@@ -106,7 +107,17 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     },
     shelf(discs: Disc[]) { // the colour of each back comes from its cover
       const edges = room.plan.spines, mine = [...discs].sort((a, b) => a.first - b.first).slice(-(edges.length - 1)); wears.clear(); for (const d of discs) wears.set(`${d.album}|${d.artist}`, d.plays)
-      void Promise.all(mine.map(async (disc) => ({ disc, colours: paint.palette(disc.cover ? await picture(disc.cover) : paint.plain({ ...disc, title: disc.album, duration: 0 })) }))).then((all) => { room.paint('back', paint.backs(all, edges)); scene.full = mine.length >= edges.length - 1 ? 1 : edges[mine.length]; wake() })
+      const turn = ++shelves
+      void (async () => { // one by one, so the page never stops
+        const all: Parameters<typeof paint.backs>[0] = []
+        for (const disc of mine) {
+          const id = disc.id + disc.cover, face = colours.has(id) ? null : disc.cover ? await picture(disc.cover) : paint.plain({ ...disc, title: disc.album, duration: 0 })
+          if (!colours.has(id)) { colours.set(id, paint.palette(face)); await new Promise((f) => setTimeout(f, 8)) }
+          all.push({ disc, colours: colours.get(id)! })
+        }
+        if (turn !== shelves) return
+        room.paint('back', paint.backs(all, edges)); scene.full = mine.length >= edges.length - 1 ? 1 : edges[mine.length]; wake()
+      })()
     },
     hold(p: number | null) { held = p; wake() },
     settle() { scene.wall = [...WALLS[settings.wall]]; light(); room.touch(); wake() },

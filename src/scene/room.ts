@@ -24,15 +24,17 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
     const p = gl.createProgram()
     for (const [kind, code] of [[gl.VERTEX_SHADER, glsl.vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const s = gl.createShader(kind)!
-      gl.shaderSource(s, code); gl.compileShader(s)
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'shader')
-      gl.attachShader(p, s)
+      gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(p, s)
     }
     gl.linkProgram(p)
     const at = new Map<string, WebGLUniformLocation | null>()
     return { p, u: (n: string) => { if (!at.has(n)) at.set(n, gl.getUniformLocation(p, n)); return at.get(n)! } }
   }
-  const one = program(glsl.light), last = program(glsl.last)
+  const one = program(glsl.light), last = program(glsl.last), aside = gl.getExtension('KHR_parallel_shader_compile')
+  for (const { p } of [one, last]) { // asking too early would stop the page until the driver ends
+    while (aside && !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR) && !gl.isContextLost()) await new Promise((f) => setTimeout(f, 12))
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error([gl.getProgramInfoLog(p), ...(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s))].join('\n'))
+  }
   gl.bindVertexArray(gl.createVertexArray())
 
   const texture = (mips = false, wrap: number = gl.CLAMP_TO_EDGE) => {

@@ -11,16 +11,16 @@ const ua = navigator.userAgent, system = /Android|iPhone|iPad|Mobile/.test(ua) ?
 if (system) { get.textContent = get.dataset[system]!; get.href = $<HTMLAnchorElement>(`.files .row:nth-of-type(${{ linux: 1, windows: 2, macos: 3 }[system]}) .btn`).href }
 
 // ---- the dial: the same one of the app
-const radio = $('.radio'), face = $<HTMLCanvasElement>('canvas', radio).getContext('2d')!, stations = all<HTMLButtonElement>('button', radio); let on = 0, needle = 0.06, moving = false
+const radio = $('.radio'), face = $<HTMLCanvasElement>('canvas', radio).getContext('2d')!, stations = all<HTMLButtonElement>('button', radio); let on = 0, needle = places(stations.length)[0], moving = false
 function draw() {
   const sources: Source[] = stations.map((b, i) => ({ id: String(i), name: b.textContent!, playing: i === on })), to = places(sources.length)[on]
   needle = calm || Math.abs(to - needle) < 0.0006 ? to : needle + (to - needle) * 0.085
-  face.drawImage(dial(sources, needle, new Date().toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit', hour12: false }), ''), 0, 0)
+  face.drawImage(dial(sources, needle, new Date().toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit', hour12: false }), '', 1536), 0, 0)
   if (needle !== to) requestAnimationFrame(draw); else moving = false
 }
 const tune = (i: number) => { on = i; stations.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); if (!moving) { moving = true; requestAnimationFrame(draw) } }
 stations.forEach((b, i) => b.addEventListener('click', () => tune(i)))
-void document.fonts.load('600 40px "Jost Variable"').then(draw); let tuned = false; seen(radio, (v) => { if (v && !tuned) { tuned = true; tune(0) } })
+void document.fonts.load('600 40px "Jost Variable"').then(draw); let tuned = false; seen(radio, (v) => { if (v && !tuned) { tuned = true; needle = 0.06; tune(0) } }) // it finds the station when somebody is looking
 
 // ---- the shelf
 const list = $<HTMLUListElement>('.records'), tabs = all<HTMLButtonElement>('.collection .kinds button')
@@ -55,7 +55,12 @@ async function start() {
   if (!r) return live.remove()
   const b = $<HTMLButtonElement>('.sound'); let loud = false; b.hidden = false
   b.addEventListener('click', async () => { loud = !loud; b.classList.toggle('on', loud); $('span', b).textContent = loud ? b.dataset.off! : b.dataset.on!; await (loud ? voice.on() : voice.off()) })
-  await r.stage.room.ready; document.documentElement.classList.add('alive'); seen(live, (v) => r.stage.rest(!v), 0.02)
+  await r.stage.room.ready; await new Promise((f) => setTimeout(f, 60)); document.documentElement.classList.add('alive'); seen(live, (v) => r.stage.rest(!v), 0.02)
 }
-const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(() => void start(), { timeout: 2500 }) : setTimeout(() => void start(), 600))
-if (!saving) { if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true }) }
+// The photograph is the same picture, so there is no hurry: the page is free first, and the room starts at the first touch or a moment later.
+if (!saving) {
+  let began = false; const go = () => { if (!began) { began = true; void start() } }, signs = ['pointermove', 'pointerdown', 'keydown', 'scroll'] as const
+  for (const k of signs) addEventListener(k, go, { once: true, passive: true })
+  const later = () => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : go()), 2000)
+  if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })
+}

@@ -68,7 +68,7 @@ export function label(p: Pic | null, t: Track | null, c: Palette) {
 
 // Every album heard is a back on the shelf, in the order it arrived.
 export function backs(discs: { disc: Disc; colours: Palette }[], edges: number[]) {
-  const W = 2048, H = 1900, [s, x] = sheet(W, H), n = edges.length - 1; x.fillStyle = '#efe7d8'; x.fillRect(0, 0, W, H)
+  const W = 2048, H = 1900, k = 0.68, [s, x] = sheet(W * k, H * k), n = edges.length - 1; x.scale(k, k); x.fillStyle = '#efe7d8'; x.fillRect(0, 0, W, H)
   discs.slice(0, n).forEach(({ disc, colours: c }, i) => {
     const a = edges[i] * W, w = (edges[i + 1] - edges[i]) * W - 2.5; x.fillStyle = c.main; x.fillRect(a, 0, w, H); x.fillStyle = 'rgb(0 0 0 / .16)'; x.fillRect(a + w - 4, 0, 4, H); x.fillStyle = 'rgb(255 255 255 / .12)'; x.fillRect(a, 0, 3, H)
     x.save(); x.translate(a + w / 2 + 1, 70 + ((i * 97) % 60)); x.rotate(Math.PI / 2); x.fillStyle = c.ink; x.textBaseline = 'middle'; x.font = `700 20px ${FONT}`; x.fillText(disc.album.toUpperCase(), 0, 0); const l = x.measureText(disc.album.toUpperCase()).width; x.font = `500 18px ${FONT}`; x.fillText(disc.artist, l + 34, 0); x.restore()
@@ -78,9 +78,10 @@ export function backs(discs: { disc: Disc; colours: Palette }[], edges: number[]
 
 // The glass: one place for each player that is open, and the needle on the one that is playing.
 export const places = (n: number) => Array.from({ length: n }, (_, i) => (n === 1 ? 0.5 : 0.17 + (0.66 * i) / (n - 1)))
-export function dial(sources: Source[], needle: number, clock: string, silence: string) {
-  const W = 1536, H = Math.round(W * 0.2816), [s, x] = sheet(W, H), at = places(sources.length)
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a1c07'); g.addColorStop(0.55, '#5e3110'); g.addColorStop(1, '#2c1505'); x.fillStyle = g; x.fillRect(0, 0, W, H)
+let glass: ReturnType<typeof sheet> | null = null // painted many times while the needle moves
+export function dial(sources: Source[], needle: number, clock: string, silence: string, size_ = 1024) {
+  const W = 1536, H = Math.round(W * 0.2816), k = size_ / W, [s, x] = (glass ??= sheet(size_, Math.round(H * k))), at = places(sources.length); x.setTransform(k, 0, 0, k, 0, 0)
+  x.globalAlpha = 1; const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a1c07'); g.addColorStop(0.55, '#5e3110'); g.addColorStop(1, '#2c1505'); x.fillStyle = g; x.fillRect(0, 0, W, H)
   const r = x.createRadialGradient(needle * W, H * 0.6, 10, needle * W, H * 0.6, W * 0.42); r.addColorStop(0, 'rgb(255 170 80 / .5)'); r.addColorStop(1, 'rgb(255 150 60 / 0)'); x.fillStyle = r; x.fillRect(0, 0, W, H)
   x.fillStyle = '#ffc987'; for (let i = 0; i <= 80; i++) { const big = i % 10 === 0; x.globalAlpha = big ? 0.95 : 0.55; x.fillRect(W * (0.06 + (0.88 * i) / 80) - 1.5, H * 0.72, 3, H * (big ? 0.13 : 0.07)) }
   x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'
