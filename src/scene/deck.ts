@@ -32,9 +32,9 @@ export function createDeck(first: number, last: number) {
         }
       } else { s.arm = at; s.speed = 0 }
       const free = s.arm === REST && s.spin === 0
-      if (swap && s.away < 1) { if (free) s.away = toward(s.away, 1, dt / 0.62) }
+      if (swap && s.away < 1) { if (free) s.away = toward(s.away, 1, dt / 0.88) }
       else if (swap) { if (w.ready !== false) { s.album = w.album; change?.(w.album) } }
-      else if (s.away > 0 && !w.wait) s.away = toward(s.away, 0, dt / 0.78)
+      else if (s.away > 0 && !w.wait) s.away = toward(s.away, 0, dt / 1.02)
       s.spin = toward(s.spin, w.playing && !busy ? 1 : 0, dt / (busy ? 0.8 : w.playing ? 1.1 : 1.9))
       s.turn = (s.turn + s.spin * s.spin * (3 - 2 * s.spin) * dt * ((100 / 3 / 60) * Math.PI * 2)) % (Math.PI * 2)
       s.still = s.spin === 0 && before === s.arm + s.lift * 7 + s.spin * 13 + s.away * 17

@@ -100,6 +100,7 @@ void main() {
     vec2 P = cellOf(swung(v + up, swing.x)), Q = cellOf(swung(v + up, swing.y)); float A = mix(pick(shade, P, i).r, pick(shade, Q, j).r, f); vec3 B = dec(mix(pick(arm, P, i), pick(arm, Q, j), f).rgb);
     c = mix(c, show(B.r * k0 + B.g * k1 + B.b * k2), A * armBlend);
   }
+  if (front) c = mix(c, rec.rgb, rec.a * smoothstep(.02, .10, away)); // once in the hand it is in front of the arm too
   // the coffee is warm
   if (steam > 0.) { vec2 u = (v - cup) / vec2(.018, .11) * vec2(1, -1); if (u.y > 0. && u.y < 1. && abs(u.x) < 2.) { float n = noise(vec2(u.x * .9 + sin(u.y * 5. - time * .9) * .5, u.y * 3.4 - time * .42)), n2 = noise(vec2(u.x * 1.9 - time * .1, u.y * 6. - time * .7)); c += vec3(1., .97, .92) * smoothstep(.42, .95, n * .7 + n2 * .3) * smoothstep(1.3, .1, abs(u.x)) * smoothstep(0., .12, u.y) * smoothstep(1., .25, u.y) * steam; } }
   vec2 z = gl_FragCoord.xy * pixel - .5; c *= 1. - dot(z, z) * .22; c += (hash(gl_FragCoord.xy + fract(time) * 0.) - .5) * grain; o = vec4(c, 1);

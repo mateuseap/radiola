@@ -63,7 +63,9 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     Object.assign(scene.tints, { sky: m.sky, sun1: m.sun1, sun2: m.sun2, sun3: m.sun3, lamp: c.map((v) => v * lamp * k * 0.62) })
     scene.exposure = 2.75 + 0.35 * (1 - Math.min(1, (m.sky[1] + m.sun1[1] * 0.3 + m.sun2[1] * 0.3 + m.sun3[1] * 0.3) / 0.75)); wake()
   }
-  let ink: 'dark' | 'light' = 'dark'
+  let ink: 'dark' | 'light' = 'dark', inkTo: [number, number] = [0, 0]
+  // From one ink to the other the wall passes by no limit at all, quickly, together with the letters.
+  function wash(dt: number) { const m = (a: number, b: number, free: number) => { const x = a || free, y = b || free, n = y + (x - y) * Math.exp(-dt * 16); return Math.abs(n - y) < 0.002 ? b : n }, was = scene.ink; if (was[0] === inkTo[0] && was[1] === inkTo[1]) return false; scene.ink = [m(was[0], inkTo[0], 0.9), m(was[1], inkTo[1], 0)]; return true }
   function read() {
     const c = room!.camera
     if (!c) return
@@ -72,7 +74,8 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     // At night the lamp lights only a part of the wall: a shadow is natural there, a bright patch is not.
     const y = seen(l, scene.exposure), night = scene.tints.sky[1] < 0.3, edge = night ? 9 : 0.24; ink = y > edge + (ink === 'dark' ? -0.015 : 0.015) ? 'dark' : 'light'
     const k = ink === 'light' ? lightFor(LIMIT.light, scene.exposure) : 0, d = ink === 'dark' ? lightFor(LIMIT.dark, scene.exposure) : 0
-    if (Math.abs(k - scene.ink[0]) + Math.abs(d - scene.ink[1]) > 1e-4) { scene.ink = [k, d]; room!.touch() }
+    inkTo = [k, d]; if (!alive || calm()) scene.ink = [k, d]
+    wake()
   }
   function radio(dt: number) {
     const i = sources.findIndex((s) => s.id === now?.source?.id), to = i < 0 ? 0.06 : paint.places(sources.length)[i], far = to - needle
@@ -106,10 +109,10 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const paintTo = WALLS[settings.wall], gap = Math.max(...paintTo.map((v, i) => Math.abs(v - scene.wall[i])))
     walling = gap > 0.004 && alive && !calm(); scene.wall = walling ? scene.wall.map((v, i) => v + (paintTo[i] - v) * (1 - Math.exp(-dt * 4.5))) as RGB : [...paintTo]
     if (walling) read()
-    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0 || s.away > 0 || walling || gap > 0, leaves: !calm() && !!now?.playing }, hold)
-    quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1) && s.away === 0 && !walling
+    const washing = wash(dt), dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0 || s.away > 0 || walling || gap > 0 || washing, leaves: !calm() && !!now?.playing }, hold)
+    quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1) && s.away === 0 && !walling && !washing
     if (by) return
-    if (walling || dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
+    if (walling || washing || dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
   }
   function wake() { if (!running && !asleep && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else wake() })

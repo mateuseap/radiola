@@ -32,12 +32,12 @@ export function quad([x0, y0]: Point, [x1, y1]: Point, [x2, y2]: Point, [x3, y3]
 export type Point = [number, number]
 const CORNERS: Point[] = [[0, 0], [1, 0], [1, 1], [0, 1]], ease = (t: number) => t * t * (3 - 2 * t)
 
-// Where the record is between the platter (0) and the inside of its cover (1): it rises, turns to face the room, and slides in from above.
+// Where the record is between the platter (0) and the inside of its cover (1): it goes to the side, so it never passes over the words, turns to face the room, rises and slides in from above.
 export function flight(c: Camera, away: number): { grid: Grid; front: boolean } {
-  const TURN = 0.6, inset = 0.024, front = away < TURN, t = ease(Math.min(1, away / TURN)), up = front ? 1.02 : 1.02 * (1 - ease((away - TURN) / (1 - TURN)))
+  const TURN = 0.6, inset = 0.024, front = away < TURN, go = Math.min(1, away / TURN), t = ease(go), side = ease(Math.min(1, go / 0.72)), rise = ease(Math.max(0, (go - 0.16) / 0.84)), up = front ? 1.02 : 1.02 * (1 - ease((away - TURN) / (1 - TURN)))
   const at = CORNERS.map(([u, v]): Point => {
     const [ax, ay] = project(c.disc, u, v), [bx, by] = project(c.sleeve, inset + u * (1 - 2 * inset), inset + v * (1 - 2 * inset) - up)
-    return [ax + (bx - ax) * t, ay + (by - ay) * t - Math.sin(Math.PI * t) * 0.045]
+    return [ax + (bx - ax) * side, ay + (by - ay) * rise - Math.sin(Math.PI * t) * 0.022]
   })
   return { grid: quad(at[0], at[1], at[2], at[3]), front }
 }

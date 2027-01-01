@@ -47,7 +47,7 @@ type Mounted = NonNullable<Awaited<ReturnType<(typeof import('../src/ui/radiola.
 let room: Mounted | null = null, ready = false, p = 0, beat = -2, last = 0, running = false, here = true, picked: string | null = null, wallNow = 'cal', disc = '1'
 const LONG = [1, 1, 1.5, 1.2, 1.2, 0.8], FROM = LONG.map((_, i) => LONG.slice(0, i).reduce((a, x) => a + x, 0)), ALL = LONG.reduce((a, x) => a + x, 0) // how long each sentence stays
 const where = (x: number): [number, number] => { if (x < 0) return [-1, 0]; let i = 5; while (i && x < FROM[i]) i--; return [i, clamp((x - FROM[i]) / LONG[i])] }
-const ALBUMS = ['1', '1', '5', '5', '8', '8'], target = () => clamp((scrollY - stage.offsetTop) / H, 0, stage.offsetHeight / H - 1)
+const ALBUMS = ['1', '1', '5', '5', '5', '5'], target = () => clamp((scrollY - stage.offsetTop) / H, 0, stage.offsetHeight / H - 1)
 const ordered = (on: boolean) => { if (room && room.playing !== on) void room.player.order({ do: 'toggle' }) }
 
 function layout() {

@@ -15,7 +15,7 @@
 .radiola:not(.awake):not(.opened)[data-home=app] { cursor: none; }
 
 /* ---- what is written on the wall */
-.words { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; container-type: size; opacity: 0; transition: opacity .9s .25s, color 1.4s; pointer-events: none; }
+.words { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; container-type: size; opacity: 0; transition: opacity .9s .25s, color .14s; pointer-events: none; }
 .ready .words { opacity: 1; }
 [data-ink=dark] .words { color: #20120b; } [data-ink=light] .words { color: #fff4e2; }
 .title { font-weight: 600; font-size: clamp(19px, min(10.4cqw, 22cqh), 58px); line-height: 1.04; letter-spacing: -.022em; text-wrap: balance; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em !important; }
