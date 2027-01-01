@@ -30,22 +30,22 @@ export function page(w: Words, version: string) {
 <header class="top"><a class="brand" href="${w.path}" aria-label="Radiola">${mark}<b>Radiola</b></a><nav><a href="${REPO}">${w.code}</a><a href="${w.other.path}" lang="${w.other.lang}" hreflang="${w.other.lang}">${w.other.text}</a><a class="btn small" href="#baixar">${w.down}</a></nav></header>
 <main id="main">
 <section class="hero"><picture class="poster"><source media="(max-aspect-ratio: 112/100)" srcset="/shots/hero-tall.webp" width="1170" height="2535"><img src="/shots/hero.webp" srcset="/shots/hero-small.webp 1280w, /shots/hero.webp 2240w" sizes="100vw" width="2240" height="1400" alt="${esc(w.alt)}" fetchpriority="high"></picture><div class="live" data-lang="${w.lang === 'en' ? 'en' : 'pt'}"></div>
-<div class="say">${two(w.h1, 'h1')}<p class="lead">${esc(w.lead)}</p><p class="go"><a class="btn" id="get" href="#baixar" data-linux="${esc(w.get('Linux'))}" data-windows="${esc(w.get('Windows'))}" data-macos="${esc(w.get('macOS'))}">${w.down}</a><a class="text" href="#baixar">${w.others}</a></p><p class="free">${w.free}</p></div>
-<p class="try">${w.try}</p><button class="sound" type="button" hidden data-on="${w.sound}" data-off="${w.quiet}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.600v4.800h3.100l4.400 3.600V6L7.100 9.600Z"/><path class="waves" d="M15.400 9.200a4 4 0 0 1 0 5.600M18 6.600a7.600 7.600 0 0 1 0 10.800"/></svg><span>${w.sound}</span></button></section>
+<div class="say">${two(w.h1, 'h1')}<p class="lead">${esc(w.lead)}</p><p class="go"><a class="btn" id="get" href="#baixar" data-linux="${esc(w.get('Linux'))}" data-windows="${esc(w.get('Windows'))}" data-macos="${esc(w.get('macOS'))}">${w.down}</a><a class="text" href="#baixar">${w.others}</a></p><p class="free">${w.free}</p><p class="try">${w.try}</p></div>
+<button class="sound" type="button" hidden data-on="${w.sound}" data-off="${w.quiet}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.600v4.800h3.100l4.400 3.600V6L7.100 9.600Z"/><path class="waves" d="M15.400 9.200a4 4 0 0 1 0 5.600M18 6.600a7.600 7.600 0 0 1 0 10.800"/></svg><span>${w.sound}</span></button></section>
 
 <section class="players" aria-labelledby="h-players"><div class="wrap"><div class="tell"><p class="tag">${w.dial.tag}</p>${two(w.dial.h, 'h2', 'h-players')}<p>${esc(w.dial.p)}</p></div>
 <div class="radio"><canvas width="1536" height="432" aria-hidden="true"></canvas><div class="stations" role="group" aria-label="${w.dial.hint}">${['Spotify', 'YouTube Music', 'Firefox', 'mpv'].map((n, i) => `<button type="button" aria-pressed="${!i}">${n}</button>`).join('')}</div></div>
 <dl class="systems">${w.dial.list.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div></section>
 
 <section class="collection" aria-labelledby="h-shelf"><div class="wrap"><div class="tell"><p class="tag">${w.shelf.tag}</p>${two(w.shelf.h, 'h2', 'h-shelf')}<p>${esc(w.shelf.p)}</p></div>
-<div class="tabs" role="group" aria-label="${w.shelf.tag}">${w.shelf.tabs.map((t, i) => `<button type="button" data-by="${['recent', 'most', 'lost'][i]}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
-<ul class="records">${records.map((r, i) => ({ r, i })).sort((a, b) => age(a.i) - age(b.i)).map(({ r, i }) => `<li data-age="${age(i)}" data-plays="${plays[i]}" style="--wear:${Math.min(0.9, plays[i] / 70).toFixed(2)}"><span class="face"><span class="lp"><img src="/covers/${i}.svg" alt="" width="80" height="80" loading="lazy"></span><img class="cover" src="/covers/${i}.svg" alt="" width="300" height="300" loading="lazy"></span><b>${r.album}</b><span>${r.artist}</span></li>`).join('')}</ul><p class="note">${w.shelf.note}</p></div></section>
+<div class="kinds" role="group" aria-label="${w.shelf.tag}">${w.shelf.tabs.map((t, i) => `<button type="button" data-by="${['recent', 'most', 'lost'][i]}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+<ul class="records">${records.map((r, i) => ({ r, i })).sort((a, b) => age(a.i) - age(b.i)).map(({ r, i }) => `<li data-age="${age(i)}" data-plays="${plays[i]}" style="--wear:${Math.min(0.9, plays[i] / 70).toFixed(2)}"><span class="face"><span class="lp"><img src="/covers/${i}.svg" alt="" width="80" height="80" loading="lazy"></span><img class="cover" src="/covers/${i}.svg" alt="" width="300" height="300" loading="lazy"></span><b>${r.album}</b><span>${r.artist}</span></li>`).join('')}</ul><p class="aside">${w.shelf.note}</p></div></section>
 
 <section class="day" aria-labelledby="h-light"><div class="wrap"><div class="tell"><p class="tag">${w.light.tag}</p>${two(w.light.h, 'h2', 'h-light')}<p>${esc(w.light.p)}</p></div>
 <figure class="hours">${HOURS.map(([, n], i) => `<img src="/shots/${n}.webp" width="1600" height="1000" alt="" loading="lazy"${n === 'dusk' ? ' class="on"' : ''} data-i="${i}">`).join('')}</figure>
-<div class="when"><output for="hour">16:54</output><input id="hour" type="range" min="0" max="23.99" step="0.05" value="16.9" aria-label="${w.light.hour}"></div><p class="note">${w.light.note}</p></div></section>
+<div class="when"><output for="hour">16:54</output><input id="hour" type="range" min="0" max="23.99" step="0.05" value="16.9" aria-label="${w.light.hour}"></div><p class="aside">${w.light.note}</p></div></section>
 
-<section class="hand" aria-labelledby="h-hand"><div class="wrap"><div class="tell"><p class="tag">${w.hand.tag}</p>${two(w.hand.h, 'h2', 'h-hand')}<p>${esc(w.hand.p)}</p><ul class="keys">${w.hand.keys.map(([k, v]) => `<li><kbd>${k}</kbd>${v}</li>`).join('')}</ul></div>
+<section class="hand" aria-labelledby="h-hand"><div class="wrap"><div class="tell"><p class="tag">${w.hand.tag}</p>${two(w.hand.h, 'h2', 'h-hand')}<p>${esc(w.hand.p)}</p><ul class="shortcuts">${w.hand.keys.map(([k, v]) => `<li><kbd>${k}</kbd>${v}</li>`).join('')}</ul></div>
 <video muted loop playsinline preload="none" poster="/shots/change.webp" width="1120" height="840" aria-label="${esc(w.hand.video)}"><source src="/shots/change.mp4" type="video/mp4"></video></div></section>
 
 <section class="sung" aria-labelledby="h-sung"><img src="/shots/lyrics.webp" srcset="/shots/lyrics-small.webp 1000w, /shots/lyrics.webp 2000w" sizes="100vw" width="2000" height="1250" alt="${esc(w.sung.alt)}" loading="lazy"><div class="wrap"><div class="tell"><p class="tag">${w.sung.tag}</p>${two(w.sung.h, 'h2', 'h-sung')}<p>${esc(w.sung.p)}</p></div></div></section>
@@ -53,8 +53,8 @@ export function page(w: Words, version: string) {
 <section class="own" aria-labelledby="h-own"><div class="wrap"><div class="tell"><p class="tag">${w.own.tag}</p>${two(w.own.h, 'h2', 'h-own')}</div><dl>${w.own.facts.map(([n, t]) => `<div><dt>${n}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl></div></section>
 
 <section class="files" id="baixar" aria-labelledby="h-files"><div class="wrap"><h2 id="h-files">${w.files.h}</h2><p class="lead">${esc(w.files.p)}</p>
-${w.files.rows.map(([s, f, n]) => `<div class="row"><h3>${s}</h3><div>${f.map(([t, u], i) => `<a class="btn${i ? ' line' : ''}" href="${GET + u}">${t}</a>`).join('')}</div><p>${esc(n)}</p></div>`).join('')}
-<p class="note"><a href="${GET}SHA256SUMS.txt">${w.files.sums}</a></p></div></section>
+${w.files.rows.map(([s, f, n]) => `<div class="row"><h3>${s}</h3><div>${f.map(([t, u], i) => `<a class="btn${i ? ' thin' : ''}" href="${GET + u}">${t}</a>`).join('')}</div><p>${esc(n)}</p></div>`).join('')}
+<p class="aside"><a href="${GET}SHA256SUMS.txt">${w.files.sums}</a></p></div></section>
 
 <section class="faq" id="faq" aria-labelledby="h-faq"><div class="wrap"><h2 id="h-faq">${w.faq.h}</h2><div>${w.faq.list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></div></section>
 </main>

@@ -23,7 +23,7 @@ stations.forEach((b, i) => b.addEventListener('click', () => tune(i)))
 void document.fonts.load('600 40px "Jost Variable"').then(draw); let tuned = false; seen(radio, (v) => { if (v && !tuned) { tuned = true; tune(0) } })
 
 // ---- the shelf
-const list = $<HTMLUListElement>('.records'), tabs = all<HTMLButtonElement>('.collection .tabs button')
+const list = $<HTMLUListElement>('.records'), tabs = all<HTMLButtonElement>('.collection .kinds button')
 for (const b of tabs) b.addEventListener('click', () => {
   const by = b.dataset.by, n = (e: HTMLElement, k: string) => Number(e.dataset[k]); for (const t of tabs) t.setAttribute('aria-pressed', String(t === b))
   const order = all<HTMLLIElement>('li', list).sort((x, y) => (by === 'most' ? n(y, 'plays') - n(x, 'plays') : by === 'lost' ? n(y, 'age') - n(x, 'age') : n(x, 'age') - n(y, 'age')))

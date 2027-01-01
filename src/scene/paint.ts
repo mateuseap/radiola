@@ -85,7 +85,8 @@ export function dial(sources: Source[], needle: number, clock: string, silence: 
   x.fillStyle = '#ffc987'; for (let i = 0; i <= 80; i++) { const big = i % 10 === 0; x.globalAlpha = big ? 0.95 : 0.55; x.fillRect(W * (0.06 + (0.88 * i) / 80) - 1.5, H * 0.72, 3, H * (big ? 0.13 : 0.07)) }
   x.globalAlpha = 1; x.textAlign = 'center'; x.textBaseline = 'middle'
   if (!sources.length) { x.font = `500 80px ${FONT}`; x.fillStyle = '#ffcf96'; x.fillText(silence, W / 2, H * 0.44) }
-  sources.forEach((o, i) => { const size = sources.length > 3 ? 62 : 88; x.font = `${o.playing ? 600 : 500} ${size}px ${FONT}`; x.fillStyle = o.playing ? '#fff0d8' : '#d99a58'; x.fillText(fit(x, o.name, (W * 0.8) / sources.length), at[i] * W, H * 0.43) })
+  x.font = `600 88px ${FONT}`; const size = Math.max(40, Math.min(88, (88 * W * 0.8) / sources.length / Math.max(1, ...sources.map((o) => x.measureText(o.name).width)))) // the longest name decides
+  sources.forEach((o, i) => { x.font = `${o.playing ? 600 : 500} ${size}px ${FONT}`; x.fillStyle = o.playing ? '#fff0d8' : '#d99a58'; x.fillText(fit(x, o.name, (W * 0.82) / sources.length), at[i] * W, H * 0.43) })
   x.font = `500 50px ${FONT}`; x.fillStyle = '#d99a58'; x.textAlign = 'right'; x.fillText(clock, W * 0.958, H * 0.16); x.textAlign = 'left'; 
   x.fillStyle = 'rgb(255 70 30 / .35)'; x.fillRect(needle * W - 10, H * 0.62, 20, H * 0.33); x.fillStyle = '#ff5a2a'; x.fillRect(needle * W - 3.5, H * 0.6, 7, H * 0.36)
   return s
