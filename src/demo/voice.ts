@@ -48,8 +48,8 @@ export function createVoice(): Voice & { on(): Promise<void>; off(): void } {
     async on() {
       if (!ctx) {
         ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0
-        const warm = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), press = ctx.createDynamicsCompressor(); warm.type = 'lowpass'; warm.frequency.value = 4200; body.type = 'peaking'; body.frequency.value = 210; body.gain.value = 4; press.threshold.value = -16; press.ratio.value = 3
-        out.connect(body).connect(warm).connect(press).connect(ctx.destination); crackle()
+        const warm = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), press = ctx.createDynamicsCompressor(), last = ctx.createGain(); last.gain.value = 2.1; warm.type = 'lowpass'; warm.frequency.value = 4200; body.type = 'peaking'; body.frequency.value = 210; body.gain.value = 4; press.threshold.value = -16; press.ratio.value = 3
+        out.connect(body).connect(warm).connect(press).connect(last).connect(ctx.destination); crackle()
       }
       await ctx.resume(); if (going) { next = ctx.currentTime + 0.1; fade(level); ahead(); clearInterval(timer); timer = window.setInterval(ahead, 200) }
     },
