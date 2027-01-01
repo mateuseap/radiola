@@ -44,6 +44,16 @@ test('a record only leaves a platter that stopped, and waits for the cover of th
   run(d, 5, { album: 'b', playing: true, progress: 0, ready: true }, safe); assert.equal(d.state.away, 0); assert.equal(d.state.lift, 0); assert.equal(d.state.spin, 1)
 })
 
+test('no hurry breaks the change: many albums, pauses and regrets in any order', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let round = 0; round < 60; round++) {
+    const d = createDeck(9, 40), w = { album: 'a' as string | null, playing: true, progress: 0.3, ready: true }; let last = 0, put: string | null = null; d.onChange((a) => { put = a })
+    const safe = () => { const s = d.state; if (s.away > 0) assert.ok(s.spin === 0 && s.arm === 0, 'the record left a platter that turns'); if (Math.abs(s.arm - last) > 0.3) assert.ok(s.lift > 0.9, 'the needle crossed the record'); last = s.arm; assert.ok(s.away >= 0 && s.away <= 1) }
+    for (let k = 0; k < 12; k++) { const r = rnd(); if (r < 0.5) w.album = ['a', 'b', 'c', null][Math.floor(rnd() * 4)]; else if (r < 0.75) w.playing = !w.playing; else w.ready = !w.ready; run(d, rnd() * 1.4, w, safe) }
+    w.ready = true; w.playing = true; w.album = 'z'; run(d, 9, w, safe); assert.equal(put, 'z'); assert.equal(d.state.away, 0); assert.equal(d.state.lift, 0); assert.equal(d.state.spin, 1)
+  }
+})
+
 test('paused, everything ends still', () => {
   const d = createDeck(9, 40); run(d, 5, { album: 'a', playing: true, progress: 0.5 }); assert.equal(d.state.still, false)
   run(d, 5, { album: 'a', playing: false, progress: 0.5 }); assert.equal(d.state.still, true); assert.equal(d.state.spin, 0)
