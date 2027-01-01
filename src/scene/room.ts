@@ -12,9 +12,10 @@ export interface Scene {
 type Picture = TexImageSource
 
 const DARK: RGB = [0, 0, 0]
+const WORDS: Record<Shape, number[]> = { wide: [0.27, 0.06, 0.28, 0.44], tall: [0.02, 0.05, 0.96, 0.36], hero: [0.03, 0.1, 0.43, 0.62] } // where the sun is softer, for who reads
 const lit = (c: RGB) => c[0] + c[1] + c[2] > 0.004
 
-export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
+export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', hero = false) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power' })
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null
   const plan: Plan = await (await fetch(base + 'scene.json')).json()
@@ -46,44 +47,45 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p)
     if (mips) gl.generateMipmap(gl.TEXTURE_2D)
   }
-  const picture = async (name: string) => {
+  const picture = async (name: string, width?: number) => {
     const r = await fetch(`${base}${name}.webp`)
     if (!r.ok) throw new Error(name)
-    return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+    return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(width ? { resizeWidth: width, resizeQuality: 'high' } : {}) })
   }
-  const load = async (name: string, mips = true) => { const p = await picture(name), t = texture(mips); fill(t, p, mips); p.close(); return t }
+  const load = async (name: string, mips = true, width?: number) => { const p = await picture(name, width), t = texture(mips); fill(t, p, mips); p.close(); return t }
 
   // ---- what the app paints
   const paint = { cover: texture(true), next: texture(true), label: texture(true), back: texture(true), dial: texture(true) }
   for (const t of Object.values(paint)) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([30, 26, 24, 255])); gl.generateMipmap(gl.TEXTURE_2D) }
 
   // ---- the photographs of one shape of window
-  interface Set { shape: Shape; cam: Camera; mask: WebGLTexture; arm: WebGLTexture; shade: WebGLTexture; lights: Map<Light, { plate: WebGLTexture; bare: WebGLTexture } | 'coming'>; inv: Record<Plane, Grid> }
-  let set: Set | null = null, box: Box = { x: 0, y: 0, w: 1, h: 1 }, asked: Shape | null = null
+  interface Set { shape: Shape; width?: number; cam: Camera; mask: WebGLTexture; arm: WebGLTexture; shade: WebGLTexture; lights: Map<Light, { plate: WebGLTexture; bare: WebGLTexture } | 'coming'>; inv: Record<Plane, Grid> }
+  let set: Set | null = null, box: Box = { x: 0, y: 0, w: 1, h: 1 }, asked = ''
   const room = texture(), fbo = gl.createFramebuffer()
   const now: Tints = { sky: DARK, sun1: DARK, sun2: DARK, sun3: DARK, lamp: DARK, dial: DARK }
   let dirty = true, clock = 0, started = false, first: (() => void) | null = null
   const ready = new Promise<void>((done) => { first = done })
 
-  async function use(shape: Shape) {
-    if (asked === shape) return
-    asked = shape
-    const cam = plan[shape], [mask, arm, shade] = await Promise.all([load(shape + '-mask'), load(shape + '-arm', false), load(shape + '-arm-shadow', false)])
-    if (asked !== shape) { for (const t of [mask, arm, shade]) gl!.deleteTexture(t); return }
+  async function use(shape: Shape, small: boolean) { // a small window gets half the photograph: a quarter of the memory
+    const key = shape + small
+    if (asked === key) return
+    asked = key
+    const cam = plan[shape]!, width = small ? cam.size[0] / 2 : undefined, [mask, arm, shade] = await Promise.all([load(shape + '-mask', true, width), load(shape + '-arm', false), load(shape + '-arm-shadow', false)])
+    if (asked !== key) { for (const t of [mask, arm, shade]) gl!.deleteTexture(t); return }
     const old = set
-    set = { shape, cam, mask, arm, shade, lights: new Map(), inv: { disc: inverse(cam.disc), sleeve: inverse(cam.sleeve), dial: inverse(cam.dial), spines: inverse(cam.spines), wall: inverse(cam.wall) } }
+    set = { shape, width, cam, mask, arm, shade, lights: new Map(), inv: { disc: inverse(cam.disc), sleeve: inverse(cam.sleeve), dial: inverse(cam.dial), spines: inverse(cam.spines), wall: inverse(cam.wall) } }
     if (old) { drop(old); for (const n of NAMES) now[n] = DARK }
     place(); dirty = true
   }
   const drop = (s: Set) => { for (const t of [s.mask, s.arm, s.shade]) gl.deleteTexture(t); for (const l of s.lights.values()) if (l !== 'coming') { gl.deleteTexture(l.plate); gl.deleteTexture(l.bare) } }
   async function need(s: Set, n: Light) {
     s.lights.set(n, 'coming')
-    try { const [plate, bare] = await Promise.all([load(`${s.shape}-${n}`), load(`${s.shape}-empty-${n}`)]); if (set === s) s.lights.set(n, { plate, bare }); else { gl!.deleteTexture(plate); gl!.deleteTexture(bare) } }
+    try { const [plate, bare] = await Promise.all([load(`${s.shape}-${n}`, true, s.width), load(`${s.shape}-empty-${n}`)]); if (set === s) s.lights.set(n, { plate, bare }); else { gl!.deleteTexture(plate); gl!.deleteTexture(bare) } }
     catch { setTimeout(() => s.lights.delete(n), 4000) } // no network for a moment
   }
 
   function place() {
-    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), k = Math.min(window.devicePixelRatio || 1, 2, 2880 / Math.max(w, h)), f = frame(w, h, plan)
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), k = Math.min(window.devicePixelRatio || 1, 2, 2880 / Math.max(w, h)), f = frame(w, h, plan, hero && !!plan.hero)
     const W = Math.round(w * k), H = Math.round(h * k)
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W; canvas.height = H
@@ -91,7 +93,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, fbo); gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, room, 0)
     }
     if (!set || set.shape === f.shape) box = f.box
-    void use(f.shape); dirty = true
+    void use(f.shape, W / f.box.w <= plan[f.shape]!.size[0] / 2 * 1.04); dirty = true
   }
 
   const grid = (u: WebGLUniformLocation | null, g: Grid) => gl.uniformMatrix3fv(u, true, g)
@@ -102,7 +104,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
     const { u } = one, c = s.cam, e = c.sleeve, [ax, ay] = project(e, 0, 0), [bx, by] = project(e, 1, 1)
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, fbo); gl!.viewport(0, 0, canvas.width, canvas.height); gl!.disable(gl!.SCISSOR_TEST); gl!.clearColor(0, 0, 0, 1); gl!.clear(gl!.COLOR_BUFFER_BIT)
     gl!.useProgram(one.p); gl!.enable(gl!.BLEND); gl!.blendFunc(gl!.ONE, gl!.ONE)
-    gl!.uniform4f(u('view'), box.x, box.y, box.w, box.h); gl!.uniform4fv(u('shelf'), c.boxBox); gl!.uniform4f(u('art'), ax, ay, bx - ax, by - ay); gl!.uniform4fv(u('words'), s.shape === 'wide' ? [0.27, 0.06, 0.28, 0.44] : [0.02, 0.05, 0.96, 0.36])
+    gl!.uniform4f(u('view'), box.x, box.y, box.w, box.h); gl!.uniform4fv(u('shelf'), c.boxBox); gl!.uniform4f(u('art'), ax, ay, bx - ax, by - ay); gl!.uniform4fv(u('words'), WORDS[s.shape])
     grid(u('spines'), s.inv.spines); grid(u('glass'), s.inv.dial); gl!.uniform1f(u('full'), sc.full); gl!.uniform1f(u('time'), sc.time); gl!.uniform1f(u('power'), sc.power); bind(u('mask'), 2, s.mask); bind(u('dial'), 3, paint.dial)
     for (const n of NAMES) {
       const l = s.lights.get(n)
@@ -131,6 +133,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
   }
 
   let lost = false
+  addEventListener('pagehide', (e) => { if (!e.persisted) gl.getExtension('WEBGL_lose_context')?.loseContext() }) // the photographs are heavy: give them back now, not when the browser remembers
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true })
   canvas.addEventListener('webglcontextrestored', () => location.reload()) // rare, and the music does not live here
 
@@ -165,7 +168,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
         started = true; for (const n of NAMES) now[n] = sc.tints[n]; dirty = true
       }
       clock += dt
-      const leaves = moving.leaves && lit([now.sun1[0] + now.sun2[0] + now.sun3[0], 0, 0]) && clock > 1 / 20
+      const leaves = moving.leaves && lit([now.sun1[0] + now.sun2[0] + now.sun3[0], 0, 0]) && clock > 1 / 8
       if (dirty || leaves) { addLights(set, sc); clock = 0 }
       if (dirty || leaves || moving.all) finish(set, sc, null)
       else if (moving.deck || sc.steam > 0) {

@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --test test/*.test.ts",
+    "site": "node site/make.ts",
     "tauri": "tauri"
   },
   "devDependencies": {

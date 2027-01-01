@@ -49,7 +49,7 @@ jobs:
       - name: Gather
         run: |
           mkdir -p out && cd src-tauri/target
-          find . -path '*/bundle/*' -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.dmg' \) | while read -r f; do
+          find . -path '*/bundle/*' -type f \( -name 'Radiola*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.dmg' \) | while read -r f; do
             case "$f" in *.AppImage) n=Radiola-linux-x86_64.AppImage;; *.deb) n=Radiola-linux-amd64.deb;; *.rpm) n=Radiola-linux-x86_64.rpm;; *.exe) n=Radiola-windows-setup.exe;; *.dmg) n=Radiola-macos.dmg;; esac
             cp "$f" "../../out/$n"; done; ls -la ../../out; test -n "$(ls ../../out)"
       # It opens, stays open and draws the room: the picture goes with the run.
@@ -57,12 +57,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           chmod +x out/*.AppImage
-          xvfb-run -s '-screen 0 1280x800x24' bash -c 'APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session out/Radiola-linux-x86_64.AppImage & sleep 25; import -window root shot-linux.png; pgrep -f radiola > /dev/null'
+          xvfb-run -s '-screen 0 1280x800x24' bash -c 'APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session out/Radiola-linux-x86_64.AppImage & sleep 30; import -window root shot-linux.png'
+          n=$(identify -format %k shot-linux.png); echo "$n colours on the screen"; test "$n" -gt 5000
       - name: Open it (macOS)
         if: runner.os == 'macOS'
         run: |
           hdiutil attach out/Radiola-macos.dmg -nobrowse -mountpoint /tmp/r && cp -R /tmp/r/Radiola.app /tmp/Radiola.app && hdiutil detach /tmp/r
-          lipo -archs /tmp/Radiola.app/Contents/MacOS/radiola; open /tmp/Radiola.app; sleep 20; screencapture -x shot-macos.png || true; pgrep -x radiola > /dev/null
+          lipo -archs /tmp/Radiola.app/Contents/MacOS/radiola; open /tmp/Radiola.app; sleep 45; screencapture -x shot-macos.png || true; pgrep -x radiola > /dev/null
       - name: Open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

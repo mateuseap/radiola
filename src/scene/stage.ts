@@ -15,13 +15,13 @@ export const positionOf = (n: Now) => { const p = n.position + (n.playing ? (Dat
 const picture = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src })
 const clock = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-export async function createStage(canvas: HTMLCanvasElement, settings: Settings, silence: () => string, base?: string) {
+export async function createStage(canvas: HTMLCanvasElement, settings: Settings, silence: () => string, base?: string, hero = false) {
   await document.fonts.load('600 40px "Jost Variable"').catch(() => 0)
-  const room = await createRoom(canvas, base)
+  const room = await createRoom(canvas, base, hero)
   if (!room) return null
   const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
   const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, wear: 0, full: 0, steam: 0, time: 0 }
-  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, before = 0, needle = 0.5, drawn = '', dust = 0, hour: number | null = null
+  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, drawn = '', dust = 0, hour: number | null = null
   const wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
   const calm = () => settings.calm || still.matches
 
@@ -69,6 +69,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   // ---- time. When nothing moves, nothing is drawn.
   function tick(t: number) {
     if (!running) return
+    if (quiet && before && t - before < 30) return void requestAnimationFrame(tick) // only the record turns: 30 pictures a second are enough, and the computer rests
     const dt = Math.min(0.05, before ? (t - before) / 1000 : 0.016)
     before = t; scene.time += dt
     const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0) }
@@ -80,9 +81,10 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     dust += ((now?.playing && !calm() ? 0.16 : 0) - dust) * (1 - Math.exp(-dt * 1.5)); if (dust < 0.004) dust = 0
     scene.steam = dust
     const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0, leaves: !calm() && !!now?.playing })
+    quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1)
     if (dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
   }
-  function wake() { if (!running && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
+  function wake() { if (!running && !asleep && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else wake() })
   new ResizeObserver(() => { room.resize(); wake() }).observe(canvas)
   setInterval(() => { if (!document.hidden) light() }, 30_000)
@@ -109,6 +111,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     hold(p: number | null) { held = p; wake() },
     settle() { scene.wall = [...WALLS[settings.wall]]; light(); room.touch(); wake() },
     at(h: number | null) { hour = h; light() },
+    rest(on: boolean) { asleep = on; if (on) running = false; else wake() }, // out of sight, nothing is drawn
     wake,
   }
 }

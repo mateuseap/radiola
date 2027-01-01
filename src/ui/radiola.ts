@@ -12,6 +12,8 @@ export interface Home {
   lang?: Lang
   base?: string
   light?: Settings['light']
+  hero?: boolean // the camera of the page, with a wall for its words
+  start?: Partial<Settings>
   full(on: boolean): Promise<void> // takes the whole screen
   isFull(): Promise<boolean>
   top?(on: boolean): Promise<void>
@@ -24,7 +26,7 @@ const DAY = 86_400_000
 
 export async function mount(host: HTMLElement, player: Player, home: Home) {
   const app = home.kind === 'app', saved = store.get<Partial<Chosen>>(home.kind, {})
-  const set: Chosen = { light: home.light ?? 'auto', wall: 'cal', lamp: 'auto', tint: true, calm: false, lang: home.lang ?? firstLang(), words: true, top: false, ...saved, ...(home.lang ? { lang: home.lang } : {}) }
+  const set: Chosen = { light: home.light ?? 'auto', wall: 'cal', lamp: 'auto', tint: true, calm: false, ...home.start, lang: home.lang ?? firstLang(), words: true, top: false, ...saved, ...(home.lang ? { lang: home.lang } : {}) }
   let t = texts[set.lang], now: Now | null = null, sources: Source[] = [], discs: Disc[] = [], lines: Line[] = [], line = -2, awake = 0, sought: number | null = null, closeOpen: (() => void) | null = null, lastVolume = 0.6
   const keep = () => store.set(home.kind, set)
 
@@ -45,13 +47,13 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
   const panel = h('div', { class: 'panel', hidden: true })
   host.classList.add('radiola'); host.dataset.home = home.kind; host.append(canvas, wordsBox, tip, bar, panel, said)
 
-  const stage = await createStage(canvas, set, () => t.idle, home.base)
+  const stage = await createStage(canvas, set, () => t.idle, home.base, home.hero)
   if (!stage) { host.classList.add('flat'); title.textContent = t.noGl; return null }
   const { room } = stage
 
   // ---- where things are in this window
   function layout() {
-    const c = room.camera, wide = (room.shape ?? 'wide') === 'wide', W = host.clientWidth, H = host.clientHeight
+    const c = room.camera, wide = room.shape !== 'tall', W = host.clientWidth, H = host.clientHeight
     if (!c) return
     const [x0, y0] = room.spot(wide ? [0.296, 0.1] : [0.075, 0.09]), [x1, y1] = room.spot(wide ? [0.524, 0.408] : [0.925, 0.372]), left = Math.max(20, x0), top = Math.max(wide ? 20 : 28, y0)
     Object.assign(wordsBox.style, { left: `${left}px`, top: `${top}px`, width: `${Math.min(W - 20, x1) - left}px`, height: `${Math.max(60, y1 - top)}px` })
