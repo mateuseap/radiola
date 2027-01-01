@@ -12,6 +12,7 @@ export interface Home {
   lang?: Lang
   base?: string
   light?: Settings['light']
+  hero?: boolean // the camera of the page, with a wall for its words
   start?: Partial<Settings> & { words?: boolean }
   full(on: boolean): Promise<void> // takes the whole screen
   isFull(): Promise<boolean>
@@ -46,7 +47,7 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
   const panel = h('div', { class: 'panel', hidden: true })
   host.classList.add('radiola'); host.dataset.home = home.kind; host.append(canvas, wordsBox, tip, bar, panel, said)
 
-  const stage = await createStage(canvas, set, () => t.idle, home.base)
+  const stage = await createStage(canvas, set, () => t.idle, home.base, home.hero)
   if (!stage) { host.classList.add('flat'); title.textContent = t.noGl; return null }
   const { room } = stage
 
