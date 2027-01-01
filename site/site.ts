@@ -21,8 +21,9 @@ let shape: Shape = 'wide', box: Box = { x: 0, y: 0, w: 1, h: 1 }, W = 1, H = 1, 
 async function fetchFilm() {
   const s = shape; if (fetching === s || calm || saving) return
   fetching = s; files = []; for (const b of open.values()) b?.close(); open.clear()
+  const room_ = new Promise<void>((f) => { const t = setInterval(() => { if (ready || root.classList.contains('still')) { clearInterval(t); f() } }, 200) }), rough = (i: number) => i % 4 === 0 || i === COUNT[s] - 1
   const order = [...new Set([8, 4, 2, 1].flatMap((k) => [...Array(COUNT[s]).keys()].filter((i) => i % k === 0 || i === COUNT[s] - 1)))]
-  await Promise.all([...Array(6)].map(async () => { for (let i = order.shift(); i !== undefined && fetching === s; i = order.shift()) { const r = await fetch(`/film/${s}-${String(i).padStart(3, '0')}.webp`).catch(() => null); if (r?.ok && fetching === s) { files[i] = await r.blob(); wake() } } }))
+  await Promise.all([...Array(6)].map(async () => { for (let i = order.shift(); i !== undefined && fetching === s; i = order.shift()) { if (!rough(i)) await room_; const r = await fetch(`/film/${s}-${String(i).padStart(3, '0')}.webp`).catch(() => null); if (r?.ok && fetching === s) { files[i] = await r.blob(); wake() } } }))
 }
 function picture(at: number): ImageBitmap | null {
   for (const [i, b] of open) if (Math.abs(i - at) > 7) { b?.close(); open.delete(i) }
@@ -37,7 +38,7 @@ function roll(t: number) { // from a picture that covers the window to the frame
 }
 
 // ---- the words on the wall, and the day
-const say = $<HTMLElement>('.say'), wall = $<HTMLElement>('.wall'), list = $<HTMLElement>('.wall ol'), verses = all<HTMLLIElement>('.wall li'), dock = $<HTMLElement>('.dock'), notes = all('.notes p'), line = $<HTMLElement>('.track i'), playB = $<HTMLButtonElement>('[data-do=play]'), paints = all<HTMLButtonElement>('.paints button'), walls = paints.map((b) => b.dataset.wall!)
+const say = $<HTMLElement>('.say'), wall = $<HTMLElement>('.wall'), list = $<HTMLElement>('.wall ol'), verses = all<HTMLLIElement>('.wall li'), dock = $<HTMLElement>('.dock'), wait = $<HTMLElement>('.wait'), notes = all('.notes p'), line = $<HTMLElement>('.track i'), playB = $<HTMLButtonElement>('[data-do=play]'), paints = all<HTMLButtonElement>('.paints button'), walls = paints.map((b) => b.dataset.wall!)
 // The demo plays records; on the dial of the page they come from the players people use.
 const STATIONS = ['Spotify', 'YouTube Music', 'Firefox']; let station = 0, told: Now | null = null, tellRoom: ((n: Now, s: Source[]) => void) | null = null
 const sources = (on: boolean): Source[] => STATIONS.map((name, i) => ({ id: name, name, playing: on && i === station }))
@@ -68,6 +69,7 @@ function frameOf(now: number) {
   if (t < 1 || !ready) roll(t); const gone = ready ? soft((t - 0.9) / 0.1) : 0; sticky.style.setProperty('--film', String(1 - gone)); sticky.classList.toggle('inside', gone === 1)
   const up = 1 - soft((p - 0.05) / 0.36); sticky.style.setProperty('--say', String(up)); say.style.visibility = up > 0.01 ? '' : 'hidden'; sticky.style.setProperty('--rise', `${-p * 120}px`)
   if (b !== beat) tell(b)
+  wait.classList.toggle('on', !ready && b > 1 && !root.classList.contains('still'))
   const on = soft((p - FLY + 0.16) / 0.26); wall.style.opacity = String(on); wall.style.visibility = on ? 'visible' : 'hidden'; dock.style.setProperty('--on', String(on)); dock.style.visibility = on > 0.01 ? 'visible' : 'hidden'; line.style.transform = `scaleX(${clamp(along / ALL)})`
   const v = verses[Math.max(0, b)], words = v.firstElementChild!.children, lit = b < 0 ? 0 : calm ? 99 : Math.ceil(soft(q / 0.42) * words.length + 0.001); list.style.transform = `translateY(${wall.clientHeight / 2 - v.offsetTop - v.offsetHeight / 2}px)`; for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit)
   if (room) {
