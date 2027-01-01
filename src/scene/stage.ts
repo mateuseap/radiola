@@ -4,6 +4,7 @@ import { createDeck } from './deck.ts'
 import { HOURS, moodAt, type RGB } from './mood.ts'
 import * as paint from './paint.ts'
 import { createRoom, type Scene } from './room.ts'
+import { lightFor, LIMIT, shown as seen } from './tone.ts'
 
 export const WALLS = { cal: [1.02, 0.97, 0.89], barro: [0.94, 0.6, 0.41], mata: [0.47, 0.62, 0.47], mar: [0.42, 0.62, 0.66], sol: [1, 0.74, 0.36], noite: [0.27, 0.31, 0.41] } satisfies Record<string, RGB>
 export interface Settings { light: 'auto' | keyof typeof HOURS; wall: keyof typeof WALLS; lamp: 'auto' | 'on' | 'off'; tint: boolean; calm: boolean }
@@ -20,7 +21,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   const room = await createRoom(canvas, base, hero)
   if (!room) return null
   const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
-  const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, wear: 0, full: 0, steam: 0, time: 0 }
+  const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, away: 0, ink: [0, 0], wear: 0, full: 0, steam: 0, time: 0 }
   let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, tuned = false, alive = false, shelved = false, shelves = 0, drawn = '', dust = 0, hour: number | null = null
   const colours = new Map<string, paint.Palette>(), wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
   const calm = () => settings.calm || still.matches
@@ -57,8 +58,21 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   function light() {
     const d = new Date(), m = moodAt(hour ?? (settings.light === 'auto' ? d.getHours() + d.getMinutes() / 60 : HOURS[settings.light])), lamp = settings.lamp === 'auto' ? m.lamp : settings.lamp === 'on' ? Math.max(0.8, m.lamp) : 0
     const warm: RGB = [1, 0.56, 0.25], t = settings.tint && now?.track ? 0.2 : 0, c = warm.map((v, i) => v * (1 - t) + palette.glow[i] * t * (0.55 + v * 0.45)) as RGB, k = 1 / Math.max(0.5, c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05)
+    // What is written on the wall is light or dark, whichever this wall takes better, and the wall behind it gives the rest.
+    queueMicrotask(read)
     Object.assign(scene.tints, { sky: m.sky, sun1: m.sun1, sun2: m.sun2, sun3: m.sun3, lamp: c.map((v) => v * lamp * k * 0.62) })
     scene.exposure = 2.75 + 0.35 * (1 - Math.min(1, (m.sky[1] + m.sun1[1] * 0.3 + m.sun2[1] * 0.3 + m.sun3[1] * 0.3) / 0.75)); wake()
+  }
+  let ink: 'dark' | 'light' = 'dark'
+  function read() {
+    const c = room!.camera
+    if (!c) return
+    let l = 0
+    for (const n of ['sky', 'sun1', 'sun2', 'sun3', 'lamp'] as const) c.words[n].forEach((v, i) => { l += v * scene.tints[n][i] * scene.wall[i] * [0.2126, 0.7152, 0.0722][i] })
+    // At night the lamp lights only a part of the wall: a shadow is natural there, a bright patch is not.
+    const y = seen(l, scene.exposure), night = scene.tints.sky[1] < 0.3, edge = night ? 9 : 0.24; ink = y > edge + (ink === 'dark' ? -0.015 : 0.015) ? 'dark' : 'light'
+    const k = ink === 'light' ? lightFor(LIMIT.light, scene.exposure) : 0, d = ink === 'dark' ? lightFor(LIMIT.dark, scene.exposure) : 0
+    if (Math.abs(k - scene.ink[0]) + Math.abs(d - scene.ink[1]) > 1e-4) { scene.ink = [k, d]; room!.touch() }
   }
   function radio(dt: number) {
     const i = sources.findIndex((s) => s.id === now?.source?.id), to = i < 0 ? 0.06 : paint.places(sources.length)[i], far = to - needle
@@ -78,18 +92,18 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     if (quiet && before && t - before < 30) return void requestAnimationFrame(tick) // only the record turns: 30 pictures a second are enough, and the computer rests
     const dt = Math.min(0.05, before ? (t - before) / 1000 : 0.016)
     before = t; scene.time += dt
-    const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0) }
+    const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0), ready: !key || ready.has(key), wait: scene.drop > 0 || pending !== null }
     // The room opens as it is: the record already on, in its place. What moves is only what changes after that.
     const set_ = !key || ready.has(key), hold = !alive && t - born < 4000 && !(now && set_ && shelved)
     if (calm() || !alive) { if (set_) deck.place(want) } else deck.step(dt, want)
     const s = deck.state
     if (pending !== null || (pending === null && s.album === null && shown !== null)) { if (!s.album || ready.has(s.album)) { if (shown !== s.album) put(s.album); pending = null } }
     if (scene.drop > 0) { fall += dt; const k = Math.min(1, fall / 0.62); scene.drop = k < 0.72 ? 1 - (k / 0.72) ** 2 : 0.035 * Math.sin(((k - 0.72) / 0.28) * Math.PI); if (k >= 1) { scene.drop = 0; room!.land() } else if (scene.drop <= 0) scene.drop = 0.0001 }
-    scene.turn = s.turn; scene.spin = calm() ? 0 : s.spin; scene.lift = s.lift; scene.pose = s.arm
+    scene.turn = s.turn; scene.spin = calm() ? 0 : s.spin; scene.lift = s.lift; scene.pose = s.arm; scene.away = s.away
     dust += ((now?.playing && !calm() ? 0.16 : 0) - dust) * (1 - Math.exp(-dt * 1.5)); if (dust < 0.004) dust = 0
     scene.steam = dust
-    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0, leaves: !calm() && !!now?.playing }, hold)
-    quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1)
+    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0 || s.away > 0, leaves: !calm() && !!now?.playing }, hold)
+    quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1) && s.away === 0
     if (dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
   }
   function wake() { if (!running && !asleep && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
@@ -104,6 +118,8 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     get palette() { return palette },
     get tints() { return scene.tints },
     get exposure() { return scene.exposure },
+    get ink() { read(); return ink },
+    get shown() { return shown },
     lampOn: () => scene.tints.lamp[0] > 0.05,
     onPalette(f: (p: paint.Palette) => void) { heard.add(f) },
     hear(n: Now, s: Source[]) {

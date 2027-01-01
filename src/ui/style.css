@@ -17,17 +17,17 @@
 /* ---- what is written on the wall */
 .words { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; container-type: size; opacity: 0; transition: opacity .9s .25s, color 1.4s; pointer-events: none; }
 .ready .words { opacity: 1; }
-[data-ink=dark] .words { color: #2c1b12; } [data-ink=light] .words { color: #ffeed7; }
+[data-ink=dark] .words { color: #20120b; } [data-ink=light] .words { color: #fff4e2; }
 .title { font-weight: 600; font-size: clamp(19px, min(10.4cqw, 22cqh), 58px); line-height: 1.04; letter-spacing: -.022em; text-wrap: balance; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em !important; }
 .title.lengthy { font-size: clamp(17px, min(8cqw, 17cqh), 44px); }
-.by { font-size: clamp(13.5px, min(4.7cqw, 9cqh), 23px); font-weight: 450; margin-top: .4em !important; opacity: .78; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.by { font-size: clamp(13.5px, min(4.7cqw, 9cqh), 23px); font-weight: 450; margin-top: .4em !important; opacity: .9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tall .words { text-align: left; }
 .lines { display: none; position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: 4cqh; mask: linear-gradient(transparent, #000 22%, #000 70%, transparent); -webkit-mask: linear-gradient(transparent, #000 22%, #000 70%, transparent); }
 .sung .words { justify-content: flex-start; } .sung .lines { display: block; }
 .sung .title { font-size: clamp(14px, min(5.2cqw, 9cqh), 25px); -webkit-line-clamp: 1; letter-spacing: -.01em; } .sung .by { font-size: clamp(12px, min(3.8cqw, 6.5cqh), 18px); margin-top: .1em !important; -webkit-line-clamp: 1; }
 .verse { position: absolute; left: 0; right: 0; top: 46%; transition: transform .75s var(--ease); }
-.verse li { padding: .2em 0; font-size: clamp(16px, min(7cqw, 13cqh), 36px); line-height: 1.14; font-weight: 500; letter-spacing: -.012em; opacity: .52; transition: opacity .5s; text-wrap: balance; }
-.verse li.on { opacity: 1; } .verse li.gone { opacity: .3; }
+.verse li { padding: .2em 0; font-size: clamp(16px, min(7cqw, 13cqh), 36px); line-height: 1.14; font-weight: 500; letter-spacing: -.012em; opacity: .76; transition: opacity .5s; text-wrap: balance; }
+.verse li.on { opacity: 1; font-weight: 650; } .verse li.gone { opacity: .62; }
 .verse button { pointer-events: auto; text-align: left; letter-spacing: inherit; line-height: inherit; font-weight: inherit; }
 @media (hover: hover) { .verse li:hover { opacity: .8; } }
 .rest { letter-spacing: .2em; opacity: .7; }

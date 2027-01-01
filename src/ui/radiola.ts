@@ -57,16 +57,10 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
     if (!c) return
     const [x0, y0] = room.spot(wide ? [0.296, 0.1] : [0.075, 0.09]), [x1, y1] = room.spot(wide ? [0.524, 0.408] : [0.925, 0.372]), left = Math.max(20, x0), top = Math.max(wide ? 20 : 28, y0)
     Object.assign(wordsBox.style, { left: `${left}px`, top: `${top}px`, width: `${Math.min(W - 20, x1) - left}px`, height: `${Math.max(60, y1 - top)}px` })
+    if (!home.hero) room.words(left, top, Math.min(W - 20, x1) - left, Math.max(60, y1 - top))
     host.classList.toggle('tall', !wide); host.classList.toggle('small', W < 740); host.classList.toggle('mid', W < 1000); host.classList.toggle('short', H < 520); move(true); ink()
   }
-  // Ink that reads on the wall as it is lit now.
-  function ink() {
-    const c = room.camera
-    if (!c) return
-    const wall = WALLS[set.wall]; let l = 0
-    for (const n of ['sky', 'sun1', 'sun2', 'sun3', 'lamp'] as const) c.words[n].forEach((v, i) => { l += v * stage!.tints[n][i] * wall[i] * [0.21, 0.72, 0.07][i] })
-    host.dataset.ink = l * stage!.exposure > 0.17 ? 'dark' : 'light'
-  }
+  const ink = () => { host.dataset.ink = stage!.ink }
 
   // ---- what is playing
   const playing = () => !!now?.playing

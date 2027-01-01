@@ -357,10 +357,11 @@ def px(cam, pts, pad=.0):              # the part of the picture that holds thes
 def snap(cam, b):                      # on whole pixels, so the piece fits back exactly
     w, h_ = cam['res']; return [math.floor(b[0] * w / 4) * 4 / w, math.ceil(b[1] * w / 4) * 4 / w, math.floor(b[2] * h_ / 4) * 4 / h_, math.ceil(b[3] * h_ / 4) * 4 / h_]
 def arm_box(cam): return snap(cam, px(cam, [(PIVOT.x - .215, PIVOT.y - .235, TOP), (PIVOT.x + .075, PIVOT.y + .07, TOP), (PIVOT.x - .215, PIVOT.y + .07, TOP + .09), (PIVOT.x + .075, PIVOT.y - .235, TOP)], .004))
+def disc_box(cam): return snap(cam, px(cam, [(DISC.x + R * 1.03 * math.cos(t), DISC.y + R * 1.03 * math.sin(t), z) for t in [i * math.pi / 8 for i in range(16)] for z in (TOP + .028, DISC.z + .010)], .003))
 def box_box(cam): return snap(cam, px(cam, [(X2, FRONT, LEG), (W / 2, FRONT, TOP)], .004))
 
 def data():
-    d = {'arm': {'frames': len(FRAMES), 'rest': 0, 'first': 9}, 'paper': .8, 'lights': LIGHTS}
+    d = {'arm': {'frames': len(FRAMES), 'rest': 0, 'first': 9, 'angles': [round(f, 4) for f in FRAMES]}, 'paper': .8, 'lights': LIGHTS}
     for n, cam in CAMS.items():
         S.camera = cam; S.render.resolution_x, S.render.resolution_y = cam['res']; bpy.context.view_layer.update()
         m = sleeve.matrix_world; c = lambda x, z: m @ Vector((x * SLEEVE / 2, -.0017, z * SLEEVE / 2)); g, hh = DIAL[3], DIAL[4]
@@ -374,9 +375,42 @@ def data():
                 'spines': grid(cam, Vector((sx[0], FRONT + .033, sx[1] + sz[1])), Vector((sz[0], 0, 0)), Vector((0, 0, -sz[1]))),
                 'wall': grid(cam, Vector((-1, 0, TOP + 1)), Vector((2, 0, 0)), Vector((0, 0, -1))),
                 'knobs': [grid(cam, Vector((x - .0265, FRONT - .009, z + .0265)), Vector((.053, 0, 0)), Vector((0, 0, -.053))) for x, z in KNOB],
-                'pivot': pt(PIVOT.x, PIVOT.y, TOP + .05), 'cup': pt(cup[0], cup[1], TOP + .06), 'lamp': pt(LX, LY, TOP + .25), 'armBox': flip(arm_box(cam)), 'boxBox': flip(box_box(cam))}
+                'pivot': pt(PIVOT.x, PIVOT.y, TOP + .05), 'cup': pt(cup[0], cup[1], TOP + .06), 'lamp': pt(LX, LY, TOP + .25), 'armBox': flip(arm_box(cam)), 'discBox': flip(disc_box(cam)), 'armPlane': grid(cam, Vector((PIVOT.x - .25, PIVOT.y + .25, TOP + .045)), Vector((.5, 0, 0)), Vector((0, -.5, 0))), 'boxBox': flip(box_box(cam))}
     d['spines'] = [round((a - bx0) / (SPINES[-1][1] - bx0), 5) for a, b in SPINES] + [1]; d['aspectDial'] = round(DIAL[3] / DIAL[4], 4)
     json.dump(d, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))
+
+# ---------- films: the room with a record on, lit as the app lights it, through a camera that moves
+def painted(m, img, size, axes='XZ', gain=1.0, emit=False):      # a picture laid flat on a thing, by its own coordinates
+    t = m.node_tree; b = t.nodes['Principled BSDF']; c = t.nodes.new('ShaderNodeTexCoord'); sp = t.nodes.new('ShaderNodeSeparateXYZ'); cb = t.nodes.new('ShaderNodeCombineXYZ'); i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{A}/art/{img}.png', check_existing=True); i.extension = 'EXTEND'
+    t.links.new(c.outputs['Object'], sp.inputs[0])
+    for k, ax in enumerate(axes):
+        q = t.nodes.new('ShaderNodeMath'); q.operation = 'MULTIPLY_ADD'; q.inputs[1].default_value = 1 / size[k]; q.inputs[2].default_value = .5; t.links.new(sp.outputs[ax], q.inputs[0]); t.links.new(q.outputs[0], cb.inputs[k])
+    t.links.new(cb.outputs[0], i.inputs[0])
+    if emit: return i
+    g = t.nodes.new('ShaderNodeMix'); g.data_type = 'RGBA'; g.blend_type = 'MULTIPLY'; g.inputs['Factor'].default_value = 1; g.inputs['B'].default_value = (gain,) * 3 + (1,); t.links.new(i.outputs[0], g.inputs['A']); t.links.new(g.outputs['Result'], b.inputs['Base Color']); return i
+def dress(mood):
+    bpy.data.objects['sleeve'].data.materials[0] = mat('print', rough=.45); painted(bpy.data.objects['sleeve'].data.materials[0], 'cover', (SLEEVE, SLEEVE), gain=.9)
+    bpy.data.objects['label'].data.materials[0] = mat('labelled', rough=.5); painted(bpy.data.objects['label'].data.materials[0], 'label', (2 * LABEL, 2 * LABEL), 'XY', .9)
+    t = glass.node_tree; i = painted(glass, 'dial', (DIAL[3], DIAL[4]), emit=True); lp = t.nodes.new('ShaderNodeLightPath'); mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs['A'].default_value = (9, 9 * .55, 9 * .22, 1); k = t.nodes.new('ShaderNodeMix'); k.data_type = 'RGBA'; k.blend_type = 'MULTIPLY'; k.inputs['Factor'].default_value = 1; k.inputs['B'].default_value = (1.25, 1.25, 1.25, 1); k.clamp_result = False
+    t.links.new(i.outputs[0], k.inputs['A']); t.links.new(k.outputs['Result'], mx.inputs['B']); t.links.new(lp.outputs['Is Camera Ray'], mx.inputs['Factor']); t.links.new(mx.outputs['Result'], gb.inputs['Emission Color']); gb.inputs['Emission Strength'].default_value = 1
+    back = mat('backs', rough=.5); t = back.node_tree; c = t.nodes.new('ShaderNodeTexCoord'); e = link(bpy.data.objects.new('ruler', None)); e.location = (bx0, 0, LEG + T); c.object = e; sp = t.nodes.new('ShaderNodeSeparateXYZ'); cb = t.nodes.new('ShaderNodeCombineXYZ'); im = t.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f'{A}/art/backs.png')
+    t.links.new(c.outputs['Object'], sp.inputs[0])
+    for k_, (ax, sz) in enumerate((('X', SPINES[-1][1] - bx0), ('Z', .3135))): q = t.nodes.new('ShaderNodeMath'); q.operation = 'DIVIDE'; q.inputs[1].default_value = sz; t.links.new(sp.outputs[ax], q.inputs[0]); t.links.new(q.outputs[0], cb.inputs[k_])
+    t.links.new(cb.outputs[0], im.inputs[0]); t.links.new(im.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color'])
+    for n, o in enumerate(spines.children): o.hide_render = n >= 12; o.data.materials[0] = back
+    sky(True); w = S.world.node_tree; bg = next(n for n in w.nodes if n.type == 'BACKGROUND'); src = bg.inputs[0].links[0].from_socket; mu = w.nodes.new('ShaderNodeMix'); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs['Factor'].default_value = 1; mu.inputs['B'].default_value = (*mood['sky'], 1); w.links.new(src, mu.inputs['A']); w.links.new(mu.outputs['Result'], bg.inputs[0])
+    aim('sun1'); sun_o.hide_render = screen.hide_render = False; sun.color = mood['sun1']; bulb.color = mood['lamp']; bulb.energy = 5; bulb_o.hide_render = False
+    pl = wall.data.materials[0].node_tree; b = pl.nodes['Principled BSDF']; src = b.inputs['Base Color'].links[0].from_socket; mu = pl.nodes.new('ShaderNodeMix'); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs['Factor'].default_value = 1; mu.inputs['B'].default_value = (1.02, .97, .89, 1); pl.links.new(src, mu.inputs['A']); pl.links.new(mu.outputs['Result'], b.inputs['Base Color'])
+lens_ = bpy.data.cameras.new('film'); film = link(bpy.data.objects.new('film', lens_)); lens_.sensor_width = 36; lens_.sensor_fit = 'HORIZONTAL'
+def pose(at, dist, az, el, width, shift=(0, 0), stop=None, focus=None, res=(1600, 1000)):
+    a, e_ = math.radians(az), math.radians(el); d = Vector((math.sin(a) * math.cos(e_), -math.cos(a) * math.cos(e_), math.sin(e_))); film.location = Vector(at) + d * dist
+    film.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); lens_.lens = 36 * dist / width; lens_.shift_x, lens_.shift_y = shift; lens_.dof.use_dof = bool(stop)
+    if stop: lens_.dof.aperture_fstop = stop; lens_.dof.focus_distance = (Vector(focus) - film.location).dot(-d)
+    film['res'] = res
+NEEDLE = None
+def needle():                          # where the stylus is now
+    bpy.context.view_layer.update(); return arm.matrix_world @ (Vector((.178, -.0035, -.0055)) + Vector((.0395 * math.cos(math.radians(-20)), .0395 * math.sin(math.radians(-20)), -.012)))
+MACRO = json.loads(os.environ.get('MACRO', '[[-0.13,-0.31,0.625],0.62,-24,15,0.44,[-0.14,0.02],2.2]'))
 
 os.makedirs(OUT, exist_ok=True); set_arm(IN - (IN - END) * .35)
 for job in JOBS:
@@ -384,6 +418,9 @@ for job in JOBS:
     if k == 'look':                    # look:wide:all  a quick photograph
         setup(CAMS[a[0]], float(os.environ.get('SCALE', .5))); light(a[1]); shoot(f'{OUT}/look-{a[0]}-{a[1]}{os.environ.get("TAG", "")}.jpg', False)
     elif k == 'data': data()
+    elif k == 'macros':                # tries of the first picture of the film, all in one go
+        mo = json.load(open(f'{A}/art/mood.json')); dress(mo); set_arm(IN - (IN - END) * .12)
+        for n, m in enumerate(json.loads(os.environ['MACROS'])): pose(*m[:7], needle()); setup(film, float(os.environ.get('SCALE', .32))); S.view_settings.exposure = math.log2(mo['exposure']) + m[7]; shoot(f'{OUT}/macro-{n}.jpg', False)
     elif k == 'layer':                 # layer:wide:lamp  the whole picture by one light, without the arm
         show_arm(False); setup(CAMS[a[0]], spp=spp); light(a[1]); shoot(f'{OUT}/{a[0]}-{a[1]}.exr')
     elif k == 'empty':                 # the same, with no records in the cabinet
@@ -391,6 +428,11 @@ for job in JOBS:
         for o in spines.children: o.hide_render = True
         shoot(f'{OUT}/{a[0]}-empty-{a[1]}.exr')
         for o in spines.children: o.hide_render = False
+    elif k == 'off':                   # off:wide:lamp  the platter with no record on it
+        show_arm(False); cam = CAMS[a[0]]; setup(cam, spp=spp, border=disc_box(cam)); light(a[1]); gone = [bpy.data.objects[n] for n in ('disc', 'label')]
+        for o in gone: o.hide_render = True
+        shoot(f'{OUT}/{a[0]}-off-{a[1]}.exr')
+        for o in gone: o.hide_render = False
     elif k == 'arm':                   # arm:wide:lamp  every position, and the shadow of each
         cam = CAMS[a[0]]; lg = a[1]; b = arm_box(cam); rest_ = [o for o in S.objects if o.type in ('MESH', 'CURVE', 'FONT') and o not in armed]
         light(lg); screen.hide_render = True

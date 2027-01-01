@@ -36,6 +36,14 @@ test('a new album is put on only when the arm sleeps', () => {
   assert.deepEqual(put, [['a', 0], ['b', 0]]); near(d.state.arm, 9, 0.01)
 })
 
+test('a record only leaves a platter that stopped, and waits for the cover of the next', () => {
+  const d = createDeck(9, 40); run(d, 5, { album: 'a', playing: true, progress: 0.5 }); let top = 0
+  const safe = () => { const s = d.state; if (s.away > 0) { assert.equal(s.spin, 0); assert.equal(s.arm, 0) } top = Math.max(top, s.away) }
+  run(d, 4, { album: 'b', playing: true, progress: 0, ready: false }, safe); assert.equal(d.state.away, 1); assert.equal(d.state.album, 'a')
+  run(d, 1 / 60, { album: 'b', playing: true, progress: 0, ready: true }, safe); assert.equal(d.state.album, 'b'); assert.equal(top, 1)
+  run(d, 5, { album: 'b', playing: true, progress: 0, ready: true }, safe); assert.equal(d.state.away, 0); assert.equal(d.state.lift, 0); assert.equal(d.state.spin, 1)
+})
+
 test('paused, everything ends still', () => {
   const d = createDeck(9, 40); run(d, 5, { album: 'a', playing: true, progress: 0.5 }); assert.equal(d.state.still, false)
   run(d, 5, { album: 'a', playing: false, progress: 0.5 }); assert.equal(d.state.still, true); assert.equal(d.state.spin, 0)
