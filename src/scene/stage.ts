@@ -51,6 +51,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   }
   let fall = 0, pending: string | null = null
   const born = performance.now()
+  let lastKey: string | null = null, lost = 0
   void room.ready.then(() => { alive = true })
   deck.onChange((album) => { pending = album })
 
@@ -96,7 +97,9 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const dt = by || Math.min(0.05, before ? (t - before) / 1000 : 0.016)
     if (before && !by && (scene.drop > 0 || scene.away > 0 || walling)) room!.pace(t - before)
     before = t; scene.time += dt
-    const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0), ready: !key || ready.has(key), wait: scene.drop > 0 || pending !== null }
+    const heard_ = albumOf(now?.track ?? null); if (heard_) { lastKey = heard_; lost = t }
+    const hush = !heard_ && !!lastKey && t - lost < 1400, key = heard_ ?? (hush ? lastKey : null) // players go silent for a moment between two songs: the record stays
+    const want = { album: key, playing: !!now?.playing || hush, progress: held ?? (now ? progressOf(now) : 0), ready: !key || ready.has(key), wait: scene.drop > 0 || pending !== null }
     // The room opens as it is: the record already on, in its place. What moves is only what changes after that.
     const set_ = !key || ready.has(key), hold = !alive && t - born < 4000 && !(now && set_ && shelved)
     if (calm() || !alive) { if (set_) deck.place(want) } else deck.step(dt, want)
@@ -112,7 +115,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const washing = wash(dt), dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0 || s.away > 0 || walling || gap > 0 || washing, leaves: !calm() && !!now?.playing }, hold)
     quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1) && s.away === 0 && !walling && !washing
     if (by) return
-    if (walling || washing || dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
+    if (hush || walling || washing || dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
   }
   function wake() { if (!running && !asleep && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else wake() })
