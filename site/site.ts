@@ -1,6 +1,9 @@
 // The first screen is the radiola itself, and everything to touch is at hand. Nothing on this page is tied to the scroll.
 import type { Now, Player, Source } from '../src/player/types.ts'
+import { frame } from '../src/scene/geometry.ts'
 import './site.css'
+
+const SIZE = { wide: { size: [2880, 1800] as [number, number] }, tall: { size: [1320, 2860] as [number, number] } }
 
 const $ = <T extends Element>(s: string, e: ParentNode = document) => e.querySelector<T>(s)!, all = <T extends Element>(s: string, e: ParentNode = document) => [...e.querySelectorAll<T>(s)]
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true, root = document.documentElement
@@ -29,6 +32,10 @@ sun.addEventListener('input', () => { hour = +sun.value; if (!moving) glide(perf
 play.addEventListener('click', async () => { await begin(); void room?.player.order({ do: 'toggle' }) })
 $<HTMLButtonElement>('[data-do=next]').addEventListener('click', async () => { await begin(); album = (album + 5) % 12; void room?.player.putOn(String(album)) })
 
+// The tall picture is framed as the room frames it, so nothing jumps when one becomes the other.
+function fit() { const W = stage.clientWidth, H = stage.clientHeight, f = frame(W, H, SIZE, W / H >= 0.95), own = f.shape === 'tall' ? SIZE.tall.size : [1600, 1000], k = W / (f.box.w * own[0]); for (const k2 of ['--w', '--h', '--x', '--y'] as const) stage.style.setProperty(k2, `${{ '--w': own[0] * k, '--h': own[1] * k, '--x': -f.box.x * own[0] * k, '--y': -f.box.y * own[1] * k }[k2]}px`) }
+fit(); new ResizeObserver(fit).observe(stage)
+
 let starting: Promise<void> | null = null
 const begin = () => (starting ??= start().catch((e) => { root.classList.add('still'); root.classList.remove('mine'); console.warn(e) }))
 async function start() {
@@ -48,11 +55,12 @@ function reveal() { if (over && room) { root.classList.add('alive'); opening.pau
 const end = () => { over = true; reveal() }
 if (!over) {
   opening.src = `/film/${matchMedia('(max-aspect-ratio: 95/100)').matches ? 'tall' : 'wide'}.mp4`; opening.addEventListener('playing', () => root.classList.add('rolling'), { once: true }); opening.addEventListener('ended', () => { end(); void begin() }); opening.addEventListener('error', end)
-  void opening.play().catch(end); opening.addEventListener('timeupdate', () => { if (opening.currentTime > 0.8) void begin() }); setTimeout(() => { if (!root.classList.contains('rolling')) end() }, 4000)
+  void opening.play().catch(end) // the room is only prepared when the film is over: the last picture waits, and no picture is lost
+  setTimeout(() => { if (!root.classList.contains('rolling')) end() }, 4000)
   for (const k of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(k, () => { end(); void begin() }, { once: true, passive: true })
 }
 if (root.classList.contains('mine')) void begin()
-const later = () => setTimeout(() => void begin(), over ? 300 : 2600); if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })
+const later = () => setTimeout(() => { if (over || !root.classList.contains('rolling')) void begin() }, over ? 300 : 4200); if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })
 dress()
 
 // ---- the four scenes: one plays after the other, and each is one click away
