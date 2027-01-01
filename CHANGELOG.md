@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.0
+
+- Changing the record is now what a hand does: the arm goes to rest, the platter stops, the record goes back to its cover, the next cover comes down, and the new record goes to the platter. Before, the new cover fell over the old one while the record was still there.
+- The arm moves without steps, also when you drag it.
+- The lyrics read on every wall, at every hour. The ink is dark by day and light at night, and the wall behind the words gives up its brightest spots. Measured at 4.5 to 1 or more in all the rooms.
+- Painting the wall is a soft change of colour, and the lines still to be sung are easier to read.
+- A computer that cannot keep up draws fewer points instead of fewer pictures.
+
 ## 1.0.1
 
 - The room opens already in place, with your light, your wall and the record on. Before, the cover fell into place each time the app was opened, as if the record had been changed.

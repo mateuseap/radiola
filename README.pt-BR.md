@@ -6,7 +6,7 @@
 
 Uma radiola para o que toca no seu computador. Deixe aberta no segundo monitor: o disco gira com a capa da música, o braço acompanha, o sol atravessa a parede por um cobogó, e cada álbum que você ouve vai para a estante.
 
-![A Radiola no fim da tarde](site/shots/hero.webp)
+![A Radiola no fim da tarde](docs/radiola.webp)
 
 ## Instalar
 

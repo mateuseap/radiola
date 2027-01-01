@@ -1,9 +1,10 @@
-// How a record player moves. The arm never crosses the record with the needle down, and a new album waits for the arm to be asleep.
-export interface Want { album: string | null; playing: boolean; progress: number }
+// How a record player moves. A change of record is what a hand does: the arm goes to sleep, the platter stops,
+// the record leaves with its cover, the other one comes down, the platter turns and only then the needle lands.
+export interface Want { album: string | null; playing: boolean; progress: number; ready?: boolean; wait?: boolean } // ready: the new cover is already painted. wait: it is still coming down
 export const REST = 0
 
 export function createDeck(first: number, last: number) {
-  const s = { arm: REST, speed: 0, lift: 1, spin: 0, turn: 0, album: null as string | null, still: true }
+  const s = { arm: REST, speed: 0, lift: 1, spin: 0, turn: 0, away: 0, album: null as string | null, still: true } // away: 0 on the platter, 1 out of the room
   let change: ((album: string | null) => void) | null = null
   const toward = (v: number, to: number, step: number) => (Math.abs(to - v) <= step ? to : v + Math.sign(to - v) * step)
   return {
@@ -12,15 +13,15 @@ export function createDeck(first: number, last: number) {
     // Puts everything in place at once: the first picture, or nobody wants movement.
     place(w: Want) {
       const swap = w.album !== s.album
-      s.album = w.album; s.arm = w.album ? first + (last - first) * w.progress : REST; s.speed = 0; s.lift = w.playing ? 0 : 1; s.spin = w.playing ? 1 : 0
+      s.album = w.album; s.arm = w.album ? first + (last - first) * w.progress : REST; s.speed = 0; s.lift = w.playing ? 0 : 1; s.spin = w.playing ? 1 : 0; s.away = 0
       if (swap) change?.(w.album)
     },
     step(dt: number, w: Want) {
-      const before = s.arm + s.lift * 7 + s.spin * 13
-      const swap = w.album !== s.album, at = swap || !w.album ? REST : first + (last - first) * w.progress
+      const before = s.arm + s.lift * 7 + s.spin * 13 + s.away * 17
+      const swap = w.album !== s.album, busy = swap || s.away > 0, at = busy || !w.album ? REST : first + (last - first) * w.progress
       const far = Math.abs(at - s.arm), travelling = far > 0.6 || (s.lift > 0.98 && far > 0.02)
       const ready = s.spin > 0.55 || !w.playing // the record turns before the needle comes
-      s.lift = toward(s.lift, travelling || !w.playing || swap ? 1 : ready ? 0 : 1, dt / (travelling ? 0.28 : 0.55))
+      s.lift = toward(s.lift, travelling || !w.playing || busy ? 1 : ready ? 0 : 1, dt / (travelling || busy ? 0.28 : 0.55))
       if (travelling) {
         if (s.lift > 0.98 && (ready || at === REST)) { // a hand that starts slow and lands slow
           const top = 34, reach = Math.sign(at - s.arm) * Math.min(top, Math.sqrt(2 * 62 * far) + 0.35)
@@ -30,10 +31,13 @@ export function createDeck(first: number, last: number) {
           if (s.arm === at) s.speed = 0
         }
       } else { s.arm = at; s.speed = 0 }
-      if (swap && s.arm === REST) { s.album = w.album; change?.(w.album) }
-      s.spin = toward(s.spin, w.playing && !swap ? 1 : swap ? 0.25 : 0, dt / (w.playing ? 1.1 : 1.9))
+      const free = s.arm === REST && s.spin === 0
+      if (swap && s.away < 1) { if (free) s.away = toward(s.away, 1, dt / 0.88) }
+      else if (swap) { if (w.ready !== false) { s.album = w.album; change?.(w.album) } }
+      else if (s.away > 0 && !w.wait) s.away = toward(s.away, 0, dt / 1.02)
+      s.spin = toward(s.spin, w.playing && !busy ? 1 : 0, dt / (busy ? 0.8 : w.playing ? 1.1 : 1.9))
       s.turn = (s.turn + s.spin * s.spin * (3 - 2 * s.spin) * dt * ((100 / 3 / 60) * Math.PI * 2)) % (Math.PI * 2)
-      s.still = s.spin === 0 && before === s.arm + s.lift * 7 + s.spin * 13
+      s.still = s.spin === 0 && before === s.arm + s.lift * 7 + s.spin * 13 + s.away * 17
     },
   }
 }
