@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.1
+
+- The arm no longer vanishes for an instant on its way to the record, nor fades at some moments of the song.
+- No cut shadow beside the turntable, and a soft edge on the label while the record is in the air.
+
 ## 1.1.0
 
 - Changing the record is now what a hand does: the arm goes to rest, the platter stops, the record goes back to its cover, the next cover comes down, and the new record goes to the platter. Before, the new cover fell over the old one while the record was still there.
