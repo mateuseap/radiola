@@ -1,0 +1,116 @@
+// Joins the music to the room: who plays, what the arm does, which lights are on. The same for the app and for the page.
+import type { Disc, Now, Player, Source, Track } from '../player/types.ts'
+import { createDeck } from './deck.ts'
+import { HOURS, moodAt, type RGB } from './mood.ts'
+import * as paint from './paint.ts'
+import { createRoom, type Scene } from './room.ts'
+
+export const WALLS = { cal: [1.02, 0.97, 0.89], barro: [0.94, 0.6, 0.41], mata: [0.47, 0.62, 0.47], mar: [0.42, 0.62, 0.66], sol: [1, 0.74, 0.36], noite: [0.27, 0.31, 0.41] } satisfies Record<string, RGB>
+export interface Settings { light: 'auto' | keyof typeof HOURS; wall: keyof typeof WALLS; lamp: 'auto' | 'on' | 'off'; tint: boolean; calm: boolean }
+
+export const albumOf = (t: Track | null) => (t ? `${t.album || t.title}|${t.artist}` : null)
+export const progressOf = (n: Now) => (n.track?.duration ? Math.min(1, positionOf(n) / n.track.duration) : n.track ? 0.35 : 0)
+export const positionOf = (n: Now) => { const p = n.position + (n.playing ? (Date.now() - n.at) / 1000 : 0); return Math.max(0, n.track?.duration ? Math.min(p, n.track.duration) : p) }
+
+const picture = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src })
+const clock = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
+export async function createStage(canvas: HTMLCanvasElement, settings: Settings, silence: () => string, base?: string) {
+  await document.fonts.load('600 40px "Jost Variable"').catch(() => 0)
+  const room = await createRoom(canvas, base)
+  if (!room) return null
+  const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
+  const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, wear: 0, full: 0, steam: 0, time: 0 }
+  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, before = 0, needle = 0.5, drawn = '', dust = 0, hour: number | null = null
+  const wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
+  const calm = () => settings.calm || still.matches
+
+  // ---- a new record
+  async function prepare(t: Track, key: string) {
+    const id = key + '|' + (t.cover ?? '')
+    if (loading === id) return
+    loading = id
+    const pic = t.cover ? await picture(t.cover) : null
+    if (loading !== id) return
+    const face = pic ? paint.cover(pic) : paint.plain(t), p = paint.palette(face)
+    ready.clear(); ready.set(key, { cover: face, label: paint.label(face, t, p), palette: p })
+    if (shown === key) put(key) // the picture came after the song
+    wake()
+  }
+  function put(key: string | null) {
+    const r = key ? ready.get(key) : null
+    if (key && !r) return // it goes up when it is ready
+    shown = key
+    const face = r?.cover ?? paint.cover(null)
+    palette = r?.palette ?? paint.palette(face); room!.paint('label', r?.label ?? paint.label(face, null, palette)); scene.wear = key ? Math.min(1, (wears.get(key) ?? 0) / 80) : 0
+    if (calm() || !before || document.hidden) { room!.paint('cover', face); scene.drop = 0 } else { room!.paint('next', face); scene.drop = 1; fall = 0 }
+    light(); for (const f of heard) f(palette)
+  }
+  let fall = 0, pending: string | null = null
+  deck.onChange((album) => { pending = album })
+
+  // ---- the lights
+  function light() {
+    const d = new Date(), m = moodAt(hour ?? (settings.light === 'auto' ? d.getHours() + d.getMinutes() / 60 : HOURS[settings.light])), lamp = settings.lamp === 'auto' ? m.lamp : settings.lamp === 'on' ? Math.max(0.8, m.lamp) : 0
+    const warm: RGB = [1, 0.56, 0.25], t = settings.tint && now?.track ? 0.2 : 0, c = warm.map((v, i) => v * (1 - t) + palette.glow[i] * t * (0.55 + v * 0.45)) as RGB, k = 1 / Math.max(0.5, c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05)
+    Object.assign(scene.tints, { sky: m.sky, sun1: m.sun1, sun2: m.sun2, sun3: m.sun3, lamp: c.map((v) => v * lamp * k * 0.62) })
+    scene.exposure = 2.75 + 0.35 * (1 - Math.min(1, (m.sky[1] + m.sun1[1] * 0.3 + m.sun2[1] * 0.3 + m.sun3[1] * 0.3) / 0.75)); wake()
+  }
+  function radio(dt: number) {
+    const i = sources.findIndex((s) => s.id === now?.source?.id), to = i < 0 ? 0.06 : paint.places(sources.length)[i], far = to - needle
+    needle = Math.abs(far) < 0.0008 || calm() ? to : needle + far * (1 - Math.exp(-dt * 7))
+    const text = clock(), key = needle.toFixed(4) + text + silence() + sources.map((s) => s.name + s.playing).join()
+    if (key !== drawn) { drawn = key; room!.paint('dial', paint.dial(sources, needle, text, silence())) }
+    const on = now?.track ? (now.playing ? 1 : 0.62) : 0.3, step = on - scene.power
+    if (Math.abs(step) > 0.002) { scene.power += step * (1 - Math.exp(-dt * 4)); room!.touch() } else scene.power = on
+    return needle !== to || scene.power !== on
+  }
+
+  // ---- time. When nothing moves, nothing is drawn.
+  function tick(t: number) {
+    if (!running) return
+    const dt = Math.min(0.05, before ? (t - before) / 1000 : 0.016)
+    before = t; scene.time += dt
+    const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0) }
+    if (calm()) deck.place(want); else deck.step(dt, want)
+    const s = deck.state
+    if (pending !== null || (pending === null && s.album === null && shown !== null)) { if (!s.album || ready.has(s.album)) { if (shown !== s.album) put(s.album); pending = null } }
+    if (scene.drop > 0) { fall += dt; const k = Math.min(1, fall / 0.62); scene.drop = k < 0.72 ? 1 - (k / 0.72) ** 2 : 0.035 * Math.sin(((k - 0.72) / 0.28) * Math.PI); if (k >= 1) { scene.drop = 0; room!.land() } else if (scene.drop <= 0) scene.drop = 0.0001 }
+    scene.turn = s.turn; scene.spin = calm() ? 0 : s.spin; scene.lift = s.lift; scene.pose = s.arm
+    dust += ((now?.playing && !calm() ? 0.16 : 0) - dust) * (1 - Math.exp(-dt * 1.5)); if (dust < 0.004) dust = 0
+    scene.steam = dust
+    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0, leaves: !calm() && !!now?.playing })
+    if (dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
+  }
+  function wake() { if (!running && !document.hidden) { running = true; before = before ? performance.now() : 0; requestAnimationFrame(tick) } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else wake() })
+  new ResizeObserver(() => { room.resize(); wake() }).observe(canvas)
+  setInterval(() => { if (!document.hidden) light() }, 30_000)
+  still.addEventListener('change', wake)
+  room.paint('cover', paint.cover(null)); room.paint('label', paint.label(null, null, palette)); room.resize(); light()
+
+  return {
+    room, deck,
+    get palette() { return palette },
+    get tints() { return scene.tints },
+    get exposure() { return scene.exposure },
+    lampOn: () => scene.tints.lamp[0] > 0.05,
+    onPalette(f: (p: paint.Palette) => void) { heard.add(f) },
+    hear(n: Now, s: Source[]) {
+      const first = !now; now = n; sources = s
+      const key = albumOf(n.track)
+      if (n.track && key) void prepare(n.track, key).then(() => { if (first) { deck.place({ album: key, playing: false, progress: progressOf(n) }); light() } })
+      light()
+    },
+    shelf(discs: Disc[]) { // the colour of each back comes from its cover
+      const edges = room.plan.spines, mine = [...discs].sort((a, b) => a.first - b.first).slice(-(edges.length - 1)); wears.clear(); for (const d of discs) wears.set(`${d.album}|${d.artist}`, d.plays)
+      void Promise.all(mine.map(async (disc) => ({ disc, colours: paint.palette(disc.cover ? await picture(disc.cover) : paint.plain({ ...disc, title: disc.album, duration: 0 })) }))).then((all) => { room.paint('back', paint.backs(all, edges)); scene.full = mine.length >= edges.length - 1 ? 1 : edges[mine.length]; wake() })
+    },
+    hold(p: number | null) { held = p; wake() },
+    settle() { scene.wall = [...WALLS[settings.wall]]; light(); room.touch(); wake() },
+    at(h: number | null) { hour = h; light() },
+    wake,
+  }
+}
+export type Stage = NonNullable<Awaited<ReturnType<typeof createStage>>>
+export type { Player }
