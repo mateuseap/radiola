@@ -50,7 +50,8 @@ vec2 swung(vec2 p, float a) { // the same point of the picture with the arm turn
   vec2 d = on(armIn, p) - .5; d.y = -d.y; float c = cos(a), s = sin(a); d = mat2(c, s, -s, c) * d; return on(armOut, vec2(d.x, -d.y) + .5);
 }
 vec2 cellOf(vec2 p) { return (p - cell.xy) / cell.zw; }
-vec4 pick(sampler2D t, vec2 c, float i) { vec2 g = vec2(mod(i, armGrid.x), floor(i / armGrid.x)); vec2 h = .5 / armGrid.zw; return texture(t, (g + clamp(c, h, 1. - h)) / armGrid.xy); }
+vec4 pick(sampler2D t, vec2 c, float i) { float row = floor((i + .5) / armGrid.x); vec2 g = vec2(i - row * armGrid.x, row), h = .5 / armGrid.zw; return texture(t, (g + clamp(c, h, 1. - h)) / armGrid.xy); } // the half keeps 7 / 7 from being 0.9999: the arm vanished there
+float within(vec2 c) { vec2 e = min(c, 1. - c); return smoothstep(0., .02, min(e.x, e.y)); } // past the edge of its photograph the arm has nothing to say
 vec3 worn(vec3 c, vec2 q, float w) { // a cover that leaves the shelf many times keeps the ring of its record
   float r = length(q - .5), n = noise(q * 46.) * .6 + noise(q * 130.) * .4, ring = smoothstep(.022, .0, abs(r - .455)) * smoothstep(.42, .75, n + .18);
   vec2 e = min(q, 1. - q); float edge = smoothstep(.02, .0, min(e.x, e.y)) * smoothstep(.35, .8, n + .12), corner = smoothstep(.07, .0, length(max(vec2(.05) - e, 0.)) < .0001 ? 1. : .05 - length(max(vec2(.05) - e, 0.)));
@@ -78,7 +79,7 @@ void main() {
     vec2 u = on(fly, v), e = (u - .5) * 2.; float R = length(e), w = fwidth(R);
     vec2 z = (on(fly, v - vec2(.010, .016)) - .5) * 2.; float near = front ? smoothstep(0., .25, away) : 1.; c *= 1. - .34 * near * (1. - smoothstep(.86, 1.16, length(z))) * (1. - smoothstep(1. - w, 1. + w, R));
     if (R < 1.02) { vec3 x = roomAt(on(discOut, u)) * mix(1., .6, step(labelSize, R)); float A = atan(e.y, e.x), up = smoothstep(0., .6, away); x *= 1. + up * (.9 * pow(abs(cos(A - .9 - up)), 18.) + .25) * step(labelSize, R); vec3 y = show(x);
-      if (R < labelSize) { vec2 g = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * e / labelSize; y = texture(label, g * .5 + .5).rgb * ink(y); }
+      if (R < labelSize * 1.05) { vec2 g = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * e / labelSize; g /= max(1., length(g)); vec3 lit = show(roomAt(on(discOut, .5 + (u - .5) * min(1., labelSize * .9 / max(R, 1e-4))))); y = mix(y, texture(label, g * .5 + .5).rgb * ink(lit), smoothstep(labelSize * 1.045, labelSize * 1.015, R)); } // a soft edge, past the paper of the photograph
       rec = vec4(y, smoothstep(1. + w, 1. - w, R) * smoothstep(.018, .026, R)); }
     if (!front) c = mix(c, rec.rgb, rec.a);
   }
@@ -95,9 +96,9 @@ void main() {
   vec2 p = cellOf(v);
   if (p.x > -.02 && p.y > -.02 && p.x < 1.02 && p.y < 1.02) {
     float i = floor(pose), f = fract(pose), j = min(i + 1., float(frames - 1)); vec2 up = vec2(0., .016 * lift) * cell.zw, sh = vec2(.006, .010) * lift * cell.zw;
-    vec3 S = mix(pick(shade, cellOf(swung(v - sh, swing.x)), i), pick(shade, cellOf(swung(v - sh, swing.y)), j), f).rgb; vec3 w = vec3(dot(k0, vec3(.33)), dot(k1, vec3(.33)) * .6, dot(k2, vec3(.33)) * .9); float sky = mix(1., min(S.g, S.b), .3);
+    vec2 s0 = cellOf(swung(v - sh, swing.x)), s1 = cellOf(swung(v - sh, swing.y)); vec3 S = mix(mix(vec3(1), pick(shade, s0, i).rgb, within(s0)), mix(vec3(1), pick(shade, s1, j).rgb, within(s1)), f); vec3 w = vec3(dot(k0, vec3(.33)), dot(k1, vec3(.33)) * .6, dot(k2, vec3(.33)) * .9); float sky = mix(1., min(S.g, S.b), .3);
     c *= mix(1., (w.x * sky + w.y * S.g + w.z * S.b) / max(w.x + w.y + w.z, 1e-4), .92);
-    vec2 P = cellOf(swung(v + up, swing.x)), Q = cellOf(swung(v + up, swing.y)); float A = mix(pick(shade, P, i).r, pick(shade, Q, j).r, f); vec3 B = dec(mix(pick(arm, P, i), pick(arm, Q, j), f).rgb);
+    vec2 P = cellOf(swung(v + up, swing.x)), Q = cellOf(swung(v + up, swing.y)); float A = mix(pick(shade, P, i).r * within(P), pick(shade, Q, j).r * within(Q), f); vec3 B = dec(mix(pick(arm, P, i), pick(arm, Q, j), f).rgb);
     c = mix(c, show(B.r * k0 + B.g * k1 + B.b * k2), A * armBlend);
   }
   if (front) c = mix(c, rec.rgb, rec.a * smoothstep(.02, .10, away)); // once in the hand it is in front of the arm too

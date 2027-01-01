@@ -1,6 +1,6 @@
 // The built page, as a crawler receives it: run after npm run site.
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
 
 const at = (p: string) => new URL('../dist-site/' + p, import.meta.url), text = (p: string) => readFileSync(at(p), 'utf8'), pages = { 'index.html': 'https://radiola.lab.mateuseap.com/', 'en/index.html': 'https://radiola.lab.mateuseap.com/en/' }
@@ -15,10 +15,11 @@ for (const [file, url] of Object.entries(pages)) test(`${file} reads whole witho
   assert.ok(!h.includes('\u2014')); for (const [, a] of h.matchAll(/<img(?![^>]*\balt=)([^>]*)>/g)) assert.fail('no alt: ' + a)
 })
 test('every file the page asks for exists', () => {
-  for (const f of Object.keys(pages)) for (const [, p] of text(f).matchAll(/(?:src|href|poster)="(\/[^"#?]*)"/g)) assert.ok(existsSync(at(p.slice(1) + (p.endsWith('/') ? 'index.html' : ''))), p)
+  for (const f of Object.keys(pages)) for (const [, p] of text(f).matchAll(/(?:src|href|poster|data-src)="(\/[^"#?]*)"/g)) assert.ok(existsSync(at(p.slice(1) + (p.endsWith('/') ? 'index.html' : ''))), p)
   for (const f of ['robots.txt', 'sitemap.xml', 'llms.txt', 'og.jpg', 'og-en.jpg', 'favicon.ico', '404.html', 'scene/scene.json']) assert.ok(existsSync(at(f)), f)
   assert.ok(text('404.html').includes('noindex'))
 })
-test('the first picture is small, and the film is whole', () => {
-  const film = readdirSync(at('film')), size = (f: string) => statSync(at('film/' + f)).size; for (const [s, n] of [['wide', 72], ['tall', 48]] as const) { const own = film.filter((f) => f.startsWith(s)); assert.equal(own.length, n); assert.ok(size(s + '-000.webp') < 110_000); assert.ok(own.reduce((a, f) => a + size(f), 0) < 7_000_000, s) }
+test('the first picture and the opening are small', () => {
+  const size = (f: string) => statSync(at(f)).size; for (const s of ['wide', 'tall']) { assert.ok(size(`film/${s}.webp`) < 90_000, s); assert.ok(size(`film/${s}.mp4`) < 2_600_000, s) }
+  for (const k of ['dial', 'words', 'change', 'day']) { assert.ok(size(`shots/${k}.webp`) < 130_000, k); assert.ok(size(`shots/${k}.mp4`) < 1_600_000, k) }
 })

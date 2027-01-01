@@ -11,8 +11,8 @@ export interface Camera {
   words: Record<string, [number, number, number]>
   arm: { cell: [number, number]; cols: number; rows: number; scale: [number, number, number] }
 }
-export interface Plan { wide: Camera; tall: Camera; spines: number[]; aspectDial: number; arm: { frames: number; first: number; angles: number[] } }
-export type Shape = 'wide' | 'tall'
+export interface Plan { wide: Camera; tall: Camera; hero?: Camera; spines: number[]; aspectDial: number; arm: { frames: number; first: number; angles: number[] } }
+export type Shape = 'wide' | 'tall' | 'hero'
 
 export const project = (g: Grid, u: number, v: number): [number, number] => {
   const w = g[6] * u + g[7] * v + g[8]
@@ -43,13 +43,14 @@ export function flight(c: Camera, away: number): { grid: Grid; front: boolean } 
 }
 
 // The part of the picture that a window shows: always the record and the cover, then as much room as fits.
-export function frame(width: number, height: number, plan: { wide: Pick<Camera, 'size'>; tall: Pick<Camera, 'size'> }): { shape: Shape; box: Box } {
+export function frame(width: number, height: number, plan: { wide: Pick<Camera, 'size'>; tall: Pick<Camera, 'size'> }, hero = false): { shape: Shape; box: Box } {
   const a = width / height, clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
   if (a < 0.95) {
     const own = plan.tall.size[0] / plan.tall.size[1], w = Math.min(1, a / own), h = Math.min(1, own / a)
     return { shape: 'tall', box: { w, h, x: (1 - w) / 2, y: clamp(0.865 - h, 0, 1 - h) } }
   }
   const own = plan.wide.size[0] / plan.wide.size[1]
+  if (hero) { const w = Math.min(1, a / own), h = Math.min(1, own / a); return { shape: 'hero', box: { w, h, x: 1 - w, y: (1 - h) * 0.72 } } } // the page: the radiola on the right, the wall for the words
   let h = Math.min(1, Math.max(0.9, (0.56 * own) / a)), w = (h * a) / own
   if (w > 1) { h /= w; w = 1 }
   return { shape: 'wide', box: { w, h, x: clamp(0.507 - w / 2, 0, 1 - w), y: (1 - h) * (h < 0.8 ? 0.45 : 0.8) } }

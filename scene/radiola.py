@@ -316,7 +316,8 @@ def light(k):
 def camera(name, width, elev, target, dist, res, shift=(0, 0)):
     c = bpy.data.cameras.new(name); o = link(bpy.data.objects.new(name, c)); e = math.radians(elev); t = Vector(target)
     o.location = t + Vector((0, -math.cos(e), math.sin(e))) * dist; o.rotation_euler = (math.radians(90) - e, 0, 0); c.sensor_width = 36; c.sensor_fit = 'HORIZONTAL'; c.lens = 36 * dist / width; c.shift_x, c.shift_y = shift; o['res'] = res; return o
-CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860))}
+CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860)),
+        'hero': camera('hero', 2.24, 23, (-.47, Y, .70), 4.6, (2880, 1800))}      # the page: the wall on the left is for the words
 
 def grid(cam, o, u, v):                # 3x3 that takes (u, v, 1) on a flat thing to the picture, 0 to 1 from the top left
     import numpy as np
@@ -398,7 +399,7 @@ def dress(mood):
     t.links.new(cb.outputs[0], im.inputs[0]); t.links.new(im.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color'])
     for n, o in enumerate(spines.children): o.hide_render = n >= 12; o.data.materials[0] = back
     sky(True); w = S.world.node_tree; bg = next(n for n in w.nodes if n.type == 'BACKGROUND'); src = bg.inputs[0].links[0].from_socket; mu = w.nodes.new('ShaderNodeMix'); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs['Factor'].default_value = 1; mu.inputs['B'].default_value = (*mood['sky'], 1); LIT['sky'] = [mu]; w.links.new(src, mu.inputs['A']); w.links.new(mu.outputs['Result'], bg.inputs[0])
-    aim('sun1'); sun_o.hide_render = screen.hide_render = False; sun.color = mood['sun1']; bulb.color = mood['lamp']; bulb.energy = 5; bulb_o.hide_render = False
+    aim(mood.get('aim', 'sun1')); sun_o.hide_render = screen.hide_render = False; sun.color = mood['sun1']; bulb.color = mood['lamp']; bulb.energy = 5; bulb_o.hide_render = False
     pl = wall.data.materials[0].node_tree; b = pl.nodes['Principled BSDF']; src = b.inputs['Base Color'].links[0].from_socket; mu = pl.nodes.new('ShaderNodeMix'); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs['Factor'].default_value = 1; mu.inputs['B'].default_value = (1.02, .97, .89, 1); pl.links.new(src, mu.inputs['A']); pl.links.new(mu.outputs['Result'], b.inputs['Base Color'])
 lens_ = bpy.data.cameras.new('film'); film = link(bpy.data.objects.new('film', lens_)); lens_.sensor_width = 36; lens_.sensor_fit = 'HORIZONTAL'
 def pose(at, dist, az, el, width, shift=(0, 0), stop=None, focus=None, res=(1600, 1000)):
@@ -415,10 +416,10 @@ def soft_(t): return t * t * t * (t * (6 * t - 15) + 10)
 # The opening of the page: from the needle to the whole room. It ends exactly on the camera of the app.
 OPEN = {'wide': dict(at=[-.13, -.31, .625], dist=.46, az=-46, el=15, width=.36, shift=[-.25, .09], res=(1600, 1000)), 'tall': dict(at=[-.13, -.31, .625], dist=.50, az=-40, el=22, width=.27, shift=[-.02, .36], res=(780, 1690))}
 def opening(cam, t, mo):
-    a = OPEN[cam]; w, h_ = a['res']; end = dict(at=[.015, Y, .665], width=1.70) if cam == 'wide' else dict(at=[.04, Y, .80], width=.88); k = soft_(t); z = soft_(min(1, t * 1.04))
+    a = OPEN[cam]; w, h_ = a['res']; end = dict(at=[-.47, Y, .70], width=2.24) if cam == 'wide' else dict(at=[.04, Y, .80], width=.88); k = soft_(t); z = soft_(min(1, t * 1.04))
     lg = lambda x, y, q: math.exp(math.log(x) + (math.log(y) - math.log(x)) * q); n = needle(); at = mix_(a['at'], end['at'], k)
     pose(at, lg(a['dist'], 4.6, k), a['az'] * (1 - z), a['el'] + (23 - a['el']) * k, lg(a['width'], end['width'], k), mix_(a['shift'], [0, 0], k), lg(1.8, 64, k), mix_(list(n), at, k), a['res'])
-    d = mo['dark']; e = mo['day']; q = min(1, max(0, (t - .12) / .8)); q = q * q * (3 - 2 * q); relight({x: mix_(d[x], e[x], q) for x in ('sky', 'sun1', 'lamp')})
+    d = mo['dark']; e = mo['day']; q = min(1, max(0, (t - .05) / .8)); q = q * q * (3 - 2 * q); relight({x: mix_(d[x], e[x], q) for x in ('sky', 'sun1', 'lamp')})
 NEEDLE = None
 def needle():                          # where the stylus is now
     bpy.context.view_layer.update(); return arm.matrix_world @ (Vector((.178, -.0035, -.0055)) + Vector((.0395 * math.cos(math.radians(-20)), .0395 * math.sin(math.radians(-20)), -.012)))
@@ -430,11 +431,12 @@ for job in JOBS:
     if k == 'look':                    # look:wide:all  a quick photograph
         setup(CAMS[a[0]], float(os.environ.get('SCALE', .5))); light(a[1]); shoot(f'{OUT}/look-{a[0]}-{a[1]}{os.environ.get("TAG", "")}.jpg', False)
     elif k == 'data': data()
-    elif k == 'open':                  # open:wide:56[:3,20]  the opening, raw light; the last part picks some pictures
-        mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); n = int(a[1]); lb = bpy.data.objects['label']
+    elif k == 'open':                  # open:wide:110[:3,20]  the opening, raw light; the last part picks some pictures
+        mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); n = int(a[1]); lb = bpy.data.objects['label']; import time
+        opening(a[0], 0, mo); setup(film, float(os.environ.get('SCALE', 1)), spp); S.cycles.adaptive_threshold = .02        # once: preparing costs more than drawing
         for i in ([int(x) for x in a[2].split(',')] if len(a) > 2 else range(n)):
             if os.path.exists(f'{OUT}/open/{a[0]}-{i:03d}.exr') and len(a) < 3: continue
-            opening(a[0], i / (n - 1), mo); lb.rotation_euler = (0, 0, -math.radians(7 * i)); setup(film, float(os.environ.get('SCALE', 1)), spp); S.cycles.adaptive_threshold = .02; shoot(f'{OUT}/open/{a[0]}-{i:03d}.exr')
+            t0 = time.time(); opening(a[0], i / (n - 1), mo); lb.rotation_euler = (0, 0, -math.radians(4 * i)); shoot(f'{OUT}/open/{a[0]}-{i:03d}.exr'); print('DONE', i, round(time.time() - t0, 1))
     elif k == 'door':                  # door:wide:44  the first picture of the page, turning: a loop of one turn
         mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); n = int(a[1]); lb = bpy.data.objects['label']; vn = bpy.data.objects['disc']
         for i in range(n):
