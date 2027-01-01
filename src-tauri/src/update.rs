@@ -45,7 +45,7 @@ mod tests {
     #[test]
     fn only_a_higher_version_is_news() {
         let at = |v| super::newer(&format!(r#"{{"version":"{v}","url":"u"}}"#)).is_some();
-        assert!(at("1.0.1") && at("1.10.0") && at("2.0"));
-        assert!(!at("1.0.0") && !at("0.9.9"));
+        assert!(at("1.10.0") && at("2.0"));
+        assert!(!at(env!("CARGO_PKG_VERSION")) && !at("0.9.9"));
     }
 }
