@@ -24,8 +24,8 @@ for cam in CAMS:
     glass = load(f'{cam}-mask')[..., 1]
     for lg in d['lights']:
         a = load(f'{cam}-{lg}')[..., :3]; s = float(min(np.percentile(a[glass < .01], 99.97) if lg == 'dial' else np.percentile(a, 99.7), 2.2)); c['scale'][lg] = round(s, 5)
-        save(f'{cam}-{lg}', enc(a / s), 90); save(f'{cam}-empty-{lg}', enc(load(f'{cam}-empty-{lg}')[..., :3] / s), 88)
-        x0, y0, x1, y1 = {'wide': (.34, .10, .53, .40), 'tall': (.10, .10, .90, .36), 'hero': (.06, .16, .44, .62)}[cam]
+        save(f'{cam}-{lg}', enc(a / s), 90); save(f'{cam}-empty-{lg}', enc(load(f'{cam}-empty-{lg}')[..., :3] / s), 88); save(f'{cam}-off-{lg}', enc(load(f'{cam}-off-{lg}')[..., :3] / s), 88)
+        x0, y0, x1, y1 = {'wide': (.34, .10, .53, .40), 'tall': (.10, .10, .90, .36)}[cam]
         c['words'][lg] = [round(float(v), 5) for v in a[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)].reshape(-1, 3).mean(0)]
     save(f'{cam}-mask', load(f'{cam}-mask')[..., :3], lossless=False, q=96)
     # the arm: how much light it gives back under three lights (it is metal, so grey is enough), where it is, and its shadow

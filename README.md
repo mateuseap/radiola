@@ -6,7 +6,7 @@
 
 A record player for what your computer is playing. Leave it open on the second monitor: the record spins with the cover of the song, the arm follows it, the sun crosses the wall through a cobogó, and every album you hear goes to the shelf.
 
-![Radiola in the late afternoon](site/shots/hero.webp)
+![Radiola in the late afternoon](docs/radiola.webp)
 
 *Radiola* is what people in much of Brazil call the wooden cabinet that joined a radio and a record player in the living room.
 

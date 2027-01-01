@@ -12,8 +12,7 @@ export interface Home {
   lang?: Lang
   base?: string
   light?: Settings['light']
-  hero?: boolean // the camera of the page, with a wall for its words
-  start?: Partial<Settings>
+  start?: Partial<Settings> & { words?: boolean }
   full(on: boolean): Promise<void> // takes the whole screen
   isFull(): Promise<boolean>
   top?(on: boolean): Promise<void>
@@ -25,10 +24,10 @@ interface Chosen extends Settings { lang: Lang; words: boolean; top: boolean }
 const DAY = 86_400_000
 
 export async function mount(host: HTMLElement, player: Player, home: Home) {
-  const app = home.kind === 'app', saved = store.get<Partial<Chosen>>(home.kind, {})
+  const app = home.kind === 'app', saved = app ? store.get<Partial<Chosen>>('app', {}) : {} // the page tells its story from the beginning each time
   const set: Chosen = { light: home.light ?? 'auto', wall: 'cal', lamp: 'auto', tint: true, calm: false, ...home.start, lang: home.lang ?? firstLang(), words: true, top: false, ...saved, ...(home.lang ? { lang: home.lang } : {}) }
   let t = texts[set.lang], now: Now | null = null, sources: Source[] = [], discs: Disc[] = [], lines: Line[] = [], line = -2, awake = 0, sought: number | null = null, closeOpen: (() => void) | null = null, lastVolume = 0.6
-  const keep = () => store.set(home.kind, set)
+  const keep = () => { if (app) store.set('app', set) }
 
   // ---- the pieces
   const canvas = h('canvas', { 'aria-hidden': 'true' }), tip = h('p', { class: 'tip', 'aria-hidden': 'true' }), said = h('p', { class: 'sr', role: 'status' })
@@ -47,7 +46,7 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
   const panel = h('div', { class: 'panel', hidden: true })
   host.classList.add('radiola'); host.dataset.home = home.kind; host.append(canvas, wordsBox, tip, bar, panel, said)
 
-  const stage = await createStage(canvas, set, () => t.idle, home.base, home.hero)
+  const stage = await createStage(canvas, set, () => t.idle, home.base)
   if (!stage) { host.classList.add('flat'); title.textContent = t.noGl; return null }
   const { room } = stage
 
@@ -57,16 +56,10 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
     if (!c) return
     const [x0, y0] = room.spot(wide ? [0.296, 0.1] : [0.075, 0.09]), [x1, y1] = room.spot(wide ? [0.524, 0.408] : [0.925, 0.372]), left = Math.max(20, x0), top = Math.max(wide ? 20 : 28, y0)
     Object.assign(wordsBox.style, { left: `${left}px`, top: `${top}px`, width: `${Math.min(W - 20, x1) - left}px`, height: `${Math.max(60, y1 - top)}px` })
+    if (app) room.words(left, top, Math.min(W - 20, x1) - left, Math.max(60, y1 - top))
     host.classList.toggle('tall', !wide); host.classList.toggle('small', W < 740); host.classList.toggle('mid', W < 1000); host.classList.toggle('short', H < 520); move(true); ink()
   }
-  // Ink that reads on the wall as it is lit now.
-  function ink() {
-    const c = room.camera
-    if (!c) return
-    const wall = WALLS[set.wall]; let l = 0
-    for (const n of ['sky', 'sun1', 'sun2', 'sun3', 'lamp'] as const) c.words[n].forEach((v, i) => { l += v * stage!.tints[n][i] * wall[i] * [0.21, 0.72, 0.07][i] })
-    host.dataset.ink = l * stage!.exposure > 0.17 ? 'dark' : 'light'
-  }
+  const ink = () => { host.dataset.ink = stage!.ink }
 
   // ---- what is playing
   const playing = () => !!now?.playing
@@ -230,5 +223,5 @@ export async function mount(host: HTMLElement, player: Player, home: Home) {
   if (app) document.documentElement.lang = locale[set.lang]
   if (set.top) void home.top?.(true)
   void loadDiscs(); dress(); void dressFull(); void room.ready.then(() => { layout(); host.classList.add('ready') })
-  return { stage, player, wake, openShelf, openRoom, get progress() { return now ? progressOf(now) : 0 } }
+  return { stage, player, set, wake, openShelf, openRoom, get playing() { return playing() }, get progress() { return now ? progressOf(now) : 0 } }
 }
