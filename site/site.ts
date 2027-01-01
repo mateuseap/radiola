@@ -1,9 +1,6 @@
 // The first screen is the radiola itself, and everything to touch is at hand. Nothing on this page is tied to the scroll.
 import type { Now, Player, Source } from '../src/player/types.ts'
-import { frame } from '../src/scene/geometry.ts'
 import './site.css'
-
-const SIZE = { wide: { size: [2880, 1800] as [number, number] }, tall: { size: [1320, 2860] as [number, number] } }
 
 const $ = <T extends Element>(s: string, e: ParentNode = document) => e.querySelector<T>(s)!, all = <T extends Element>(s: string, e: ParentNode = document) => [...e.querySelectorAll<T>(s)]
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true, root = document.documentElement
@@ -31,10 +28,6 @@ for (const b of paints) b.addEventListener('click', () => { wall = b.dataset.wal
 sun.addEventListener('input', () => { hour = +sun.value; if (!moving) glide(performance.now()); keep(); dress(); void begin() })
 play.addEventListener('click', async () => { await begin(); void room?.player.order({ do: 'toggle' }) })
 $<HTMLButtonElement>('[data-do=next]').addEventListener('click', async () => { await begin(); album = (album + 5) % 12; void room?.player.putOn(String(album)) })
-
-// The tall picture is framed as the room frames it, so nothing jumps when one becomes the other.
-function fit() { const W = stage.clientWidth, H = stage.clientHeight, f = frame(W, H, SIZE, true), own = f.shape === 'tall' ? SIZE.tall.size : [1600, 1000], k = W / (f.box.w * own[0]); for (const k2 of ['--w', '--h', '--x', '--y'] as const) stage.style.setProperty(k2, `${{ '--w': own[0] * k, '--h': own[1] * k, '--x': -f.box.x * own[0] * k, '--y': -f.box.y * own[1] * k }[k2]}px`) }
-fit(); new ResizeObserver(fit).observe(stage)
 
 let starting: Promise<void> | null = null
 const begin = () => (starting ??= start().catch((e) => { root.classList.add('still'); root.classList.remove('mine'); console.warn(e) }))
