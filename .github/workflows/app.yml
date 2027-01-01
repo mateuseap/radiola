@@ -63,7 +63,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           hdiutil attach out/Radiola-macos.dmg -nobrowse -mountpoint /tmp/r && cp -R /tmp/r/Radiola.app /tmp/Radiola.app && hdiutil detach /tmp/r
-          lipo -archs /tmp/Radiola.app/Contents/MacOS/radiola; open /tmp/Radiola.app; sleep 45; screencapture -x shot-macos.png || true; pgrep -x radiola > /dev/null
+          lipo -archs /tmp/Radiola.app/Contents/MacOS/radiola; open /tmp/Radiola.app; sleep 20; pgrep -x radiola > /dev/null
+          npx vite preview --port 5300 & sleep 3; swiftc test/look.swift -o look && ./look 'http://localhost:5300/?h=21' shot-macos.png
       - name: Open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
