@@ -7,7 +7,7 @@ import { words } from './words.ts'
 
 const at = (p: string) => new URL(p, import.meta.url).pathname, out = at('../dist-site'), { version } = JSON.parse(readFileSync(at('../package.json'), 'utf8'))
 mkdirSync(at('en'), { recursive: true }); writeFileSync(at('index.html'), page(words.pt, version)); writeFileSync(at('en/index.html'), page(words.en, version)); writeFileSync(at('404.html'), lost())
-await build({ root: at('.'), publicDir: false, logLevel: 'warn', build: { outDir: out, emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, rolldownOptions: { input: [at('index.html'), at('en/index.html'), at('404.html')], external: [/^\/(shots|covers|scene)\//] } } })
+await build({ root: at('.'), publicDir: false, logLevel: 'warn', build: { outDir: out, emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, rolldownOptions: { input: [at('index.html'), at('en/index.html'), at('404.html')], external: [/^\/(shots|covers|scene)\//, '/first.js'] } } })
 for (const f of ['index.html', 'en/index.html', '404.html']) rmSync(at(f)); rmSync(at('en'), { recursive: true })
 const font = readdirSync(out + '/assets').find((f) => /^jost-latin-wght.*woff2$/.test(f))
 for (const f of ['index.html', 'en/index.html']) writeFileSync(`${out}/${f}`, readFileSync(`${out}/${f}`, 'utf8').replace('<link rel="canonical"', `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin><link rel="canonical"`))

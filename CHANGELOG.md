@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.1
+
+- The room opens already in place, with your light, your wall and the record on. Before, the cover fell into place each time the app was opened, as if the record had been changed.
+- A cover that arrives a moment after the name of the song no longer falls a second time.
+- The pictures of the room are asked for again when the network fails.
+
 ## 1.0.0
 
 The first one.

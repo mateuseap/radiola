@@ -52,14 +52,16 @@ const live = $<HTMLElement>('.live'), saving = (navigator as { connection?: { sa
 async function start() {
   const [{ mount }, { demoPlayer }, { createVoice }] = await Promise.all([import('../src/ui/radiola.ts'), import('../src/demo/player.ts'), import('../src/demo/voice.ts')]), voice = createVoice(), lang = live.dataset.lang as 'pt' | 'en'
   const r = await mount(live, demoPlayer(voice, { record: 1, song: 0, at: 47, playing: true }), { kind: 'page', hero: true, lang, light: 'dusk', start: { words: false } as never, full: async (f) => { await (f ? live.requestFullscreen() : document.exitFullscreen()) }, isFull: async () => !!document.fullscreenElement })
-  if (!r) return live.remove()
+  if (!r) { document.documentElement.classList.remove('mine'); return live.remove() }
   const b = $<HTMLButtonElement>('.sound'); let loud = false; b.hidden = false
   b.addEventListener('click', async () => { loud = !loud; b.classList.toggle('on', loud); $('span', b).textContent = loud ? b.dataset.off! : b.dataset.on!; await (loud ? voice.on() : voice.off()) })
   await r.stage.room.ready; await new Promise((f) => setTimeout(f, 60)); document.documentElement.classList.add('alive'); seen(live, (v) => r.stage.rest(!v), 0.02)
 }
+if (saving) document.documentElement.classList.remove('mine')
 // The photograph is the same picture, so there is no hurry: the page is free first, and the room starts at the first touch or a moment later.
 if (!saving) {
-  let began = false; const go = () => { if (!began) { began = true; void start() } }, signs = ['pointermove', 'pointerdown', 'keydown', 'scroll'] as const
+  let began = false; const go = () => { if (!began) { began = true; start().catch(() => document.documentElement.classList.remove('mine')) } }, signs = ['pointermove', 'pointerdown', 'keydown', 'scroll'] as const
+  if (document.documentElement.classList.contains('mine')) go()
   for (const k of signs) addEventListener(k, go, { once: true, passive: true })
   const later = () => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 1500 }) : go()), 2000)
   if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })

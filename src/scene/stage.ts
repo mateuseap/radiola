@@ -21,7 +21,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   if (!room) return null
   const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
   const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, wear: 0, full: 0, steam: 0, time: 0 }
-  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, tuned = false, shelves = 0, drawn = '', dust = 0, hour: number | null = null
+  let now: Now | null = null, sources: Source[] = [], held: number | null = null, palette = paint.palette(null), shown: string | null = null, loading: string | null = null, running = false, asleep = false, quiet = false, before = 0, needle = 0.5, tuned = false, alive = false, shelved = false, shelves = 0, drawn = '', dust = 0, hour: number | null = null
   const colours = new Map<string, paint.Palette>(), wears = new Map<string, number>(), ready = new Map<string, { cover: HTMLCanvasElement; label: HTMLCanvasElement; palette: paint.Palette }>(), heard = new Set<(p: paint.Palette) => void>()
   const calm = () => settings.calm || still.matches
 
@@ -30,6 +30,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const id = key + '|' + (t.cover ?? '')
     if (loading === id) return
     loading = id
+    if (!t.cover) await new Promise((f) => setTimeout(f, 900)) // the picture often comes a moment after the name
     const pic = t.cover ? await picture(t.cover) : null
     if (loading !== id) return
     const face = pic ? paint.cover(pic) : paint.plain(t), p = paint.palette(face)
@@ -40,13 +41,16 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
   function put(key: string | null) {
     const r = key ? ready.get(key) : null
     if (key && !r) return // it goes up when it is ready
+    const same = shown === key // the picture of this same record came late: it is not another record
     shown = key
     const face = r?.cover ?? paint.cover(null)
     palette = r?.palette ?? paint.palette(face); room!.paint('label', r?.label ?? paint.label(face, null, palette)); scene.wear = key ? Math.min(1, (wears.get(key) ?? 0) / 80) : 0
-    if (calm() || !before || document.hidden) { room!.paint('cover', face); scene.drop = 0 } else { room!.paint('next', face); scene.drop = 1; fall = 0 }
+    if (calm() || !alive || same || document.hidden) { room!.paint('cover', face); scene.drop = 0 } else { room!.paint('next', face); scene.drop = 1; fall = 0 }
     light(); for (const f of heard) f(palette)
   }
   let fall = 0, pending: string | null = null
+  const born = performance.now()
+  void room.ready.then(() => { alive = true })
   deck.onChange((album) => { pending = album })
 
   // ---- the lights
@@ -63,6 +67,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const text = clock(), key = needle.toFixed(4) + text + silence() + sources.map((s) => s.name + s.playing).join()
     if (key !== drawn) { drawn = key; room!.paint('dial', paint.dial(sources, needle, text, silence())) }
     const on = now?.track ? (now.playing ? 1 : 0.62) : 0.3, step = on - scene.power
+    if (!alive) { scene.power = on; room!.touch() }
     if (Math.abs(step) > 0.002) { scene.power += step * (1 - Math.exp(-dt * 4)); room!.touch() } else scene.power = on
     return needle !== to || scene.power !== on
   }
@@ -74,14 +79,16 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     const dt = Math.min(0.05, before ? (t - before) / 1000 : 0.016)
     before = t; scene.time += dt
     const key = albumOf(now?.track ?? null), want = { album: key, playing: !!now?.playing, progress: held ?? (now ? progressOf(now) : 0) }
-    if (calm()) deck.place(want); else deck.step(dt, want)
+    // The room opens as it is: the record already on, in its place. What moves is only what changes after that.
+    const set_ = !key || ready.has(key), hold = !alive && t - born < 4000 && !(now && set_ && shelved)
+    if (calm() || !alive) { if (set_) deck.place(want) } else deck.step(dt, want)
     const s = deck.state
     if (pending !== null || (pending === null && s.album === null && shown !== null)) { if (!s.album || ready.has(s.album)) { if (shown !== s.album) put(s.album); pending = null } }
     if (scene.drop > 0) { fall += dt; const k = Math.min(1, fall / 0.62); scene.drop = k < 0.72 ? 1 - (k / 0.72) ** 2 : 0.035 * Math.sin(((k - 0.72) / 0.28) * Math.PI); if (k >= 1) { scene.drop = 0; room!.land() } else if (scene.drop <= 0) scene.drop = 0.0001 }
     scene.turn = s.turn; scene.spin = calm() ? 0 : s.spin; scene.lift = s.lift; scene.pose = s.arm
     dust += ((now?.playing && !calm() ? 0.16 : 0) - dust) * (1 - Math.exp(-dt * 1.5)); if (dust < 0.004) dust = 0
     scene.steam = dust
-    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0, leaves: !calm() && !!now?.playing })
+    const dialling = radio(dt), deckMoves = !s.still || held !== null, lights = room!.draw(dt, scene, { deck: deckMoves, all: scene.drop > 0, leaves: !calm() && !!now?.playing }, hold)
     quiet = !dialling && !lights && scene.drop === 0 && held === null && s.speed === 0 && (s.spin === 1 || s.spin === 0) && (s.lift === 0 || s.lift === 1)
     if (dialling || deckMoves || lights || scene.drop > 0 || dust > 0 || pending !== null) requestAnimationFrame(tick); else running = false
   }
@@ -100,9 +107,9 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
     lampOn: () => scene.tints.lamp[0] > 0.05,
     onPalette(f: (p: paint.Palette) => void) { heard.add(f) },
     hear(n: Now, s: Source[]) {
-      const first = !now; now = n; sources = s
+      now = n; sources = s
       const key = albumOf(n.track)
-      if (n.track && key) void prepare(n.track, key).then(() => { if (first) { deck.place({ album: key, playing: false, progress: progressOf(n) }); light() } })
+      if (n.track && key) void prepare(n.track, key)
       light()
     },
     shelf(discs: Disc[]) { // the colour of each back comes from its cover
@@ -116,7 +123,7 @@ export async function createStage(canvas: HTMLCanvasElement, settings: Settings,
           all.push({ disc, colours: colours.get(id)! })
         }
         if (turn !== shelves) return
-        room.paint('back', paint.backs(all, edges)); scene.full = mine.length >= edges.length - 1 ? 1 : edges[mine.length]; wake()
+        room.paint('back', paint.backs(all, edges)); scene.full = mine.length >= edges.length - 1 ? 1 : edges[mine.length]; shelved = true; wake()
       })()
     },
     hold(p: number | null) { held = p; wake() },

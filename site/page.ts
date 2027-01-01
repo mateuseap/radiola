@@ -18,7 +18,7 @@ const head = (w: Words, version: string) => `<meta charset="utf-8"><meta name="v
 <link rel="alternate" hreflang="pt-BR" href="${SITE}/"><link rel="alternate" hreflang="en" href="${SITE}/en/"><link rel="alternate" hreflang="x-default" href="${SITE}/en/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Radiola"><meta property="og:locale" content="${w.og}"><meta property="og:url" content="${SITE + w.path}"><meta property="og:title" content="${esc(w.title)}"><meta property="og:description" content="${esc(w.about)}"><meta property="og:image" content="${SITE}/og${w.lang === 'en' ? '-en' : ''}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(w.alt)}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png">
-<link rel="stylesheet" href="/site.css"><script type="application/ld+json">${data(w, version)}</script>`
+<script src="/first.js"></script><link rel="stylesheet" href="/site.css"><script type="application/ld+json">${data(w, version)}</script>`
 
 export const lost = () => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Radiola</title><meta name="robots" content="noindex"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head><body class="lost"><main>${mark}<h1>${words.pt.foot.lost}</h1><p lang="en">${words.en.foot.lost}</p><a class="btn" href="/">${words.pt.foot.back}</a></main></body></html>`
 
