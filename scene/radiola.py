@@ -316,8 +316,7 @@ def light(k):
 def camera(name, width, elev, target, dist, res, shift=(0, 0)):
     c = bpy.data.cameras.new(name); o = link(bpy.data.objects.new(name, c)); e = math.radians(elev); t = Vector(target)
     o.location = t + Vector((0, -math.cos(e), math.sin(e))) * dist; o.rotation_euler = (math.radians(90) - e, 0, 0); c.sensor_width = 36; c.sensor_fit = 'HORIZONTAL'; c.lens = 36 * dist / width; c.shift_x, c.shift_y = shift; o['res'] = res; return o
-CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860)),
-        'hero': camera('hero', 2.24, 23, (-.47, Y, .70), 4.6, (2880, 1800))}      # the page: the wall on the left is for the words
+CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860))}
 
 def grid(cam, o, u, v):                # 3x3 that takes (u, v, 1) on a flat thing to the picture, 0 to 1 from the top left
     import numpy as np

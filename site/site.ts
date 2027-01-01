@@ -10,7 +10,7 @@ const seen = (e: Element, f: (on: boolean) => void, at = 0.35) => new Intersecti
 root.classList.add('js')
 
 // ---- the system of who is reading
-const ua = navigator.userAgent, system = /Android|iPhone|iPad|Mobile/.test(ua) ? null : /Windows/.test(ua) ? 'windows' : /Mac OS/.test(ua) ? 'macos' : /Linux|X11/.test(ua) ? 'linux' : null, get = $<HTMLAnchorElement>('#get')
+const ua = navigator.userAgent, touchMac = /Mac OS/.test(ua) && navigator.maxTouchPoints > 1, system = touchMac || /Android|iPhone|iPad|Mobile/.test(ua) ? null : /Windows/.test(ua) ? 'windows' : /Mac OS/.test(ua) ? 'macos' : /Linux|X11/.test(ua) ? 'linux' : null, get = $<HTMLAnchorElement>('#get')
 if (system) { const mine = $(`.shop [data-os=${system}]`); mine.classList.add('mine'); get.textContent = get.dataset[system]!; get.href = $<HTMLAnchorElement>('.btn', mine).href }
 
 // ---- the film: pictures kept as files, and only the ones close by are opened
@@ -45,6 +45,8 @@ const say_ = () => { if (told) { const s = sources(told.playing); tellRoom?.({ .
 const dialled = (p: Player): Player => ({ ...p, watch(f) { tellRoom = f; p.watch((n) => { told = n; say_() }) }, async choose(id) { tune(Math.max(0, STATIONS.indexOf(id ?? ''))) } })
 type Mounted = NonNullable<Awaited<ReturnType<(typeof import('../src/ui/radiola.ts'))['mount']>>>
 let room: Mounted | null = null, ready = false, p = 0, beat = -2, last = 0, running = false, here = true, picked: string | null = null, wallNow = 'cal', disc = '1'
+const LONG = [1, 1, 1.5, 1.2, 1.2, 0.8], FROM = LONG.map((_, i) => LONG.slice(0, i).reduce((a, x) => a + x, 0)), ALL = LONG.reduce((a, x) => a + x, 0) // how long each sentence stays
+const where = (x: number): [number, number] => { if (x < 0) return [-1, 0]; let i = 5; while (i && x < FROM[i]) i--; return [i, clamp((x - FROM[i]) / LONG[i])] }
 const ALBUMS = ['1', '1', '5', '5', '8', '8'], target = () => clamp((scrollY - stage.offsetTop) / H, 0, stage.offsetHeight / H - 1)
 const ordered = (on: boolean) => { if (room && room.playing !== on) void room.player.order({ do: 'toggle' }) }
 
@@ -62,11 +64,11 @@ function tell(b: number) { // what each sentence does to the room, once
 function frameOf(now: number) {
   if (!running) return
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now; const to = target(); p = calm ? to : near(p, to, dt, 9); if (Math.abs(p - to) < 3e-4) p = to
-  const t = calm || saving ? (p > FLY * 0.4 ? 1 : 0) : clamp((p - 0.03) / (FLY - 0.12)), along = (p - FLY) / STEP, b = along < 0 ? -1 : Math.min(5, Math.floor(along)), q = clamp(along - b)
+  const t = calm || saving ? (p > FLY * 0.4 ? 1 : 0) : clamp((p - 0.03) / (FLY - 0.12)), [b, q] = where((p - FLY) / STEP), along = (p - FLY) / STEP
   if (t < 1 || !ready) roll(t); const gone = ready ? soft((t - 0.9) / 0.1) : 0; sticky.style.setProperty('--film', String(1 - gone)); sticky.classList.toggle('inside', gone === 1)
   const up = 1 - soft((p - 0.05) / 0.36); sticky.style.setProperty('--say', String(up)); say.style.visibility = up > 0.01 ? '' : 'hidden'; sticky.style.setProperty('--rise', `${-p * 120}px`)
   if (b !== beat) tell(b)
-  const on = soft((p - FLY + 0.16) / 0.26); wall.style.opacity = String(on); wall.style.visibility = on ? 'visible' : 'hidden'; dock.style.setProperty('--on', String(on)); dock.style.visibility = on > 0.01 ? 'visible' : 'hidden'; line.style.transform = `scaleX(${clamp(along / 6)})`
+  const on = soft((p - FLY + 0.16) / 0.26); wall.style.opacity = String(on); wall.style.visibility = on ? 'visible' : 'hidden'; dock.style.setProperty('--on', String(on)); dock.style.visibility = on > 0.01 ? 'visible' : 'hidden'; line.style.transform = `scaleX(${clamp(along / ALL)})`
   const v = verses[Math.max(0, b)], words = v.firstElementChild!.children, lit = b < 0 ? 0 : calm ? 99 : Math.ceil(soft(q / 0.42) * words.length + 0.001); list.style.transform = `translateY(${wall.clientHeight / 2 - v.offsetTop - v.offsetHeight / 2}px)`; for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit)
   if (room) {
     const s = room.stage, w = picked ?? (b === 3 ? walls[Math.min(5, Math.floor(soft((q - 0.06) / 0.86) * 5.99))] : 'cal'); if (w !== wallNow) { wallNow = w; room.set.wall = w as never; s.settle(); paints.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.wall === w))) }
@@ -77,7 +79,7 @@ function frameOf(now: number) {
   if (p !== to || (b >= 0 && here)) requestAnimationFrame(frameOf); else running = false
 }
 function wake() { if (!running && here && !document.hidden) { running = true; last = 0; requestAnimationFrame(frameOf) } }
-const seek = (b: number) => scrollTo({ top: stage.offsetTop + (b < 0 ? 0 : (FLY + (clamp(b, 0, 5) + 0.5) * STEP) * H), behavior: calm ? 'auto' : 'smooth' })
+const seek = (b: number) => scrollTo({ top: stage.offsetTop + (b < 0 ? 0 : (FLY + (FROM[clamp(b, 0, 5)] + LONG[clamp(b, 0, 5)] * 0.5) * STEP) * H), behavior: calm ? 'auto' : 'smooth' })
 $<HTMLButtonElement>('[data-do=prev]').onclick = () => seek(beat - 1); $<HTMLButtonElement>('[data-do=next]').onclick = () => { if (beat >= 5) $('.allday').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); else seek(beat + 1) }
 playB.onclick = () => { if (room) void room.player.order({ do: 'toggle' }) }
 for (const b of paints) b.onclick = () => { picked = b.dataset.wall!; wake() }
@@ -90,7 +92,7 @@ const door = $<HTMLVideoElement>('.door'); if (!calm && !saving) { door.src = `/
 async function start() {
   void fetchFilm()
   const [{ mount }, { demoPlayer }, { createVoice }] = await Promise.all([import('../src/ui/radiola.ts'), import('../src/demo/player.ts'), import('../src/demo/voice.ts')]), voice = createVoice(), sound = $<HTMLButtonElement>('.sound'); let loud = false
-  const r = await mount(live, dialled(demoPlayer(voice, { record: 1, song: 0, at: 47, playing: true })), { kind: 'page', lang: live.dataset.lang as 'pt' | 'en', start: { words: false, lamp: 'auto', wall: 'cal' }, full: async () => {}, isFull: async () => false })
+  const r = await mount(live, dialled(demoPlayer(voice, { record: 1, song: 0, at: 47, playing: true })), { kind: 'page', lang: live.dataset.lang as 'pt' | 'en', start: { words: false, lamp: 'auto', wall: 'cal', tint: false }, full: async () => {}, isFull: async () => false })
   if (!r) { root.classList.add('still'); return live.remove() }
   r.stage.at(7); await r.stage.room.ready; room = r; ready = true; root.classList.add('alive'); layout(); const b = beat; beat = -2; tell(b)
   sound.onclick = async () => { loud = !loud; sound.classList.toggle('on', loud); sound.setAttribute('aria-pressed', String(loud)); sound.title = loud ? sound.dataset.off! : sound.dataset.on!; sound.setAttribute('aria-label', sound.title); await (loud ? voice.on() : voice.off()) }

@@ -9,3 +9,6 @@
 7. **Nothing moves, nothing is drawn.** Paused: no cost. Playing: 30 pictures a second of the part that turns. Small windows load half the photograph.
 8. **The page starts the room after two seconds or at the first touch.** The first picture is the same photograph, so nobody waits.
 9. **The room opens as it is.** Saved light, wall and record are in place in the first picture. Movement is only for what changes after that: the cover falls when the record is changed, never when the app opens.
+10. **A change of record is what a hand does.** One thing at a time, in the order of the real gesture, and a record never leaves a platter that turns. Tests fuzz it with hurried changes, pauses and regrets.
+11. **The wall gives way to the words.** One ink for the light of the hour, and a local limit of brightness behind it, done in the shader: no box, no shadow under the letters. `contrast.mjs` reads the real pixels.
+12. **The page is a day.** A film rendered in Blender goes from the needle to the room and ends on the camera of the app, where the app itself takes over. Discko (MIT) was the reference for the pinned story; code, pictures and words are our own. After the story the page is calm: numbers, shelf, gestures, downloads, questions.
