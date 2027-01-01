@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-site
+src-tauri
+scene
+.git
+.github
+docs
