@@ -17,44 +17,73 @@ const STATIONS = ['Spotify', 'YouTube Music', 'Firefox']; let station = 0, told:
 const say = () => { if (told) { const s = STATIONS.map((name, i): Source => ({ id: name, name, playing: told!.playing && i === station })); tell?.({ ...told, source: s[station] }, s) } }
 const dialled = (p: Player): Player => ({ ...p, watch(f) { tell = f; p.watch((n) => { told = n; say() }) }, async choose(id) { const i = STATIONS.indexOf(id ?? ''); station = i < 0 ? 0 : i; say() } })
 
-const DUSK = 17.5, stage = $<HTMLElement>('.stage'), live = $<HTMLElement>('.live'), opening = $<HTMLVideoElement>('.opening'), play = $<HTMLButtonElement>('[data-do=play]'), paints = all<HTMLButtonElement>('.paints button'), sun = $<HTMLInputElement>('.sun input'), sound = $<HTMLButtonElement>('.sound')
-let room: Mounted | null = null, album = 1, hour = DUSK, shownHour = DUSK, wall = 'cal', moving = false
+const DUSK = 17.5, FIRST = 1, AT = 47, stage = $<HTMLElement>('.stage'), live = $<HTMLElement>('.live'), move = $<HTMLVideoElement>('.move'), arts = all<HTMLElement>('.art'), play = $<HTMLButtonElement>('[data-do=play]'), paints = all<HTMLButtonElement>('.paints button'), sun = $<HTMLInputElement>('.sun input'), sound = $<HTMLButtonElement>('.sound')
+let room: Mounted | null = null, hour = DUSK, shownHour = DUSK, wall = 'cal', moving = false, loud = false
+const record = () => Number(told?.track?.id.split('.')[0] ?? FIRST), enterB = $<HTMLButtonElement>('.enter'), leaveB = $<HTMLButtonElement>('.leave')
 const keep = () => { try { localStorage.setItem('radiola.page', JSON.stringify({ wall, hour })) } catch { /* private window */ } }
 try { const s = JSON.parse(localStorage.getItem('radiola.page') ?? '{}'); if (paints.some((b) => b.dataset.wall === s.wall)) wall = s.wall; if (typeof s.hour === 'number' && s.hour >= 5 && s.hour < 24) { hour = shownHour = s.hour; sun.value = String(hour) } } catch { /* the same */ }
 const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
-function dress() { paints.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wall === wall))); sun.style.setProperty('--p', String((+sun.value - 5) / 18.9)); sun.setAttribute('aria-valuetext', clock(+sun.value)); stage.dataset.ink = room?.stage.ink ?? 'light' }
+function dress() { paints.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wall === wall))); sun.style.setProperty('--p', String((+sun.value - 5) / 18.9)); sun.setAttribute('aria-valuetext', clock(+sun.value)) }
 function glide(t0: number) { moving = true; requestAnimationFrame((t) => { const d = hour - shownHour; shownHour = Math.abs(d) < 0.01 || calm ? hour : shownHour + d * (1 - Math.exp(-Math.min(0.05, (t - t0) / 1000) * 7)); room?.stage.at(shownHour); dress(); if (shownHour !== hour) glide(t); else moving = false }) }
-for (const b of paints) b.addEventListener('click', () => { wall = b.dataset.wall!; if (room) { room.set.wall = wall as never; room.stage.settle() } keep(); dress(); void begin() })
-sun.addEventListener('input', () => { hour = +sun.value; if (!moving) glide(performance.now()); keep(); dress(); void begin() })
-play.addEventListener('click', async () => { await begin(); void room?.player.order({ do: 'toggle' }) })
-$<HTMLButtonElement>('[data-do=next]').addEventListener('click', async () => { await begin(); album = (album + 5) % 12; void room?.player.putOn(String(album)) })
 
-let starting: Promise<void> | null = null
-const begin = () => (starting ??= start().catch((e) => { root.classList.add('still'); root.classList.remove('mine'); console.warn(e) }))
+// ---- up close. The record is a photograph and only the label turns, at 33 turns a minute, so nothing here can stutter.
+const TURN = 1800, tilts = arts.map((e) => e.style.transform), turned = (from: number, to: number, o: KeyframeAnimationOptions) => arts.map((e, i) => e.animate([from, to].map((a) => ({ transform: `${tilts[i]} rotate(${a}deg)` })), o)), spins = calm ? [] : turned(0, 360, { duration: TURN, iterations: Infinity })
+let turning = !calm
+const halt = (on: boolean) => { turning = !on; play.classList.toggle('halt', on); swap(play, on ? play.dataset.play! : play.dataset.pause!); for (const s of spins) if (on || stage.dataset.at !== 'near') s.pause(); else s.play() }
+
+// ---- the room is prepared while the record turns, so it is there when somebody asks for it
+let starting: Promise<void> | null = null, labelled = FIRST, relabel: (() => Promise<void>) | null = null
+const begin = () => (starting ??= start().catch((e) => { root.classList.add('still'); console.warn(e) }))
 async function start() {
-  const [{ mount }, { demoPlayer }, { createVoice }] = await Promise.all([import('../src/ui/radiola.ts'), import('../src/demo/player.ts'), import('../src/demo/voice.ts')]), voice = createVoice(); let loud = false
-  const r = await mount(live, dialled(demoPlayer(voice, { record: 1, song: 0, at: 47, playing: true })), { kind: 'page', hero: true, lang: live.dataset.lang as 'pt' | 'en', start: { words: false, lamp: 'auto', wall: wall as never, tint: false }, full: async () => {}, isFull: async () => false })
+  const [{ mount }, { demoPlayer }, { createVoice }, paint] = await Promise.all([import('../src/ui/radiola.ts'), import('../src/demo/player.ts'), import('../src/demo/voice.ts'), import('../src/scene/paint.ts')]), voice = createVoice()
+  const r = await mount(live, dialled(demoPlayer(voice, { record: FIRST, song: 0, at: AT, playing: turning || calm })), { kind: 'page', lang: live.dataset.lang as 'pt' | 'en', start: { lamp: 'auto', wall: wall as never, tint: false }, full: async () => {}, isFull: async () => false })
   if (!r) { root.classList.add('still'); return live.remove() }
   r.stage.at(hour); await r.stage.room.ready; room = r; shownHour = hour
-  const spot = () => { const a = $('.say').getBoundingClientRect(), b = stage.getBoundingClientRect(); r.stage.room.words(a.x - b.x, a.y - b.y, a.width, a.height); dress() }; spot(); new ResizeObserver(spot).observe(stage)
   sound.addEventListener('click', async () => { loud = !loud; sound.classList.toggle('on', loud); sound.setAttribute('aria-pressed', String(loud)); swap(sound, loud ? sound.dataset.off! : sound.dataset.on!); await (loud ? voice.on() : voice.off()) })
-  setInterval(() => { const on = r.playing; if (play.classList.contains('halt') === on) { play.classList.toggle('halt', !on); swap(play, on ? play.dataset.pause! : play.dataset.play!) } const i = r.stage.ink; if (stage.dataset.ink !== i) stage.dataset.ink = i }, 200)
-  let near = true; seen(stage, (v) => { near = v; r.stage.rest(!v) }, 0.04); if (near) r.stage.rest(false); reveal()
+  setInterval(() => { if (r.playing !== turning) halt(!r.playing) }, 200)
+  relabel = async () => { // another record was put on in the room: up close it is that one
+    const t = told?.track, now = record(); if (!t || now === labelled) return
+    const pic = new Image(); pic.src = t.cover!; await pic.decode(); const face = paint.cover(pic), own = paint.label(face, t, paint.palette(face)), x = own.getContext('2d')!; x.globalAlpha = 0.1; x.fillStyle = '#fff0ff'; x.fillRect(0, 0, own.width, own.height) // the ink gives back a little light, see scene/near.py
+    const src = now === FIRST ? '/film/label.webp' : own.toDataURL('image/webp', 0.9)
+    await Promise.all(arts.map((a) => { (a as HTMLImageElement).src = src; return (a as HTMLImageElement).decode().catch(() => {}) })); labelled = now
+  }
+  seen(stage, (v) => { near = v; rest() }, 0.04); rest()
 }
+let near = true
+const rest = () => room?.stage.rest(!near || stage.dataset.at !== 'room') // under the film the room waits, so no picture of the film is lost
 
-// ---- the opening: once, by itself, from the needle to the room. Any touch ends it.
-let over = calm || saving || scrollY > 200 || root.classList.contains('mine')
-function reveal() { if (over && room) { root.classList.add('alive'); opening.pause() } }
-const end = () => { over = true; reveal() }
-if (!over) {
-  opening.src = `/film/${matchMedia('(max-aspect-ratio: 95/100)').matches ? 'tall' : 'wide'}.mp4`; opening.addEventListener('playing', () => root.classList.add('rolling'), { once: true }); opening.addEventListener('ended', () => { end(); void begin() }); opening.addEventListener('error', end)
-  void opening.play().catch(end) // the room is only prepared when the film is over: the last picture waits, and no picture is lost
-  setTimeout(() => { if (!root.classList.contains('rolling')) end() }, 4000)
-  for (const k of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(k, () => { end(); void begin() }, { once: true, passive: true })
+// ---- from the record to the room: the camera goes back, once, from the very picture that is on the screen
+const shape = () => (matchMedia('(max-aspect-ratio: 95/100)').matches ? 'tall' : 'wide'), ready = (v: HTMLVideoElement) => v.readyState >= 4, wait = (ms: number) => new Promise((f) => setTimeout(f, ms))
+function film() { const f = `/film/${shape()}.mp4`; if (!move.src.endsWith(f)) { move.src = f; move.preload = 'auto'; move.load() } }
+const place = (at: string) => { stage.dataset.at = at; live.inert = at !== 'room'; rest(); for (const s of spins) if (at === 'near' && turning) s.play(); else s.pause() }
+async function enter() {
+  if (stage.dataset.at !== 'near') return
+  const by = document.activeElement; place('leaving'); const soon = begin(), again = () => { if (!loud && record() === FIRST && turning) void room?.player.order({ do: 'seek', to: AT }) }; again() // the arm of the film is at this point of the song
+  if (!calm && !saving && record() === FIRST) film()
+  const spin = spins[shape() === 'wide' ? 0 : 1], left = spin ? 1 - (Number(spin.currentTime) % TURN) / TURN : 0
+  if (spin && record() === FIRST) { // the film begins with the label upright: the record runs to it
+    const run = turned(360 - left * 360, 360, { duration: 180 + left * 420, easing: 'cubic-bezier(.3, 0, .8, .8)', fill: 'forwards' }); await run[0].finished
+    for (let i = 0; i < 20 && !ready(move); i++) await wait(50)
+    if (ready(move)) { const over = new Promise((f) => { move.onended = f; move.onerror = f; setTimeout(f, 4000) }); move.currentTime = 0; try { await move.play(); stage.dataset.at = 'moving'; setTimeout(() => { if (stage.dataset.at === 'moving') { again(); room?.stage.rest(!near) } }, 1000); await over } catch { /* straight to the room */ } }
+    for (const a of run) a.cancel(); for (const s of spins) s.currentTime = 0
+  }
+  await soon; if (!room) return place('near')
+  place('room'); if (by === enterB) leaveB.focus({ preventScroll: true })
 }
-if (root.classList.contains('mine')) void begin()
-const later = () => setTimeout(() => { if (over || !root.classList.contains('rolling')) void begin() }, over ? 300 : 4200); if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })
-dress()
+async function leave() { const by = document.activeElement; await relabel?.(); place('near'); if (by === leaveB || by === document.body) enterB.focus({ preventScroll: true }) }
+enterB.addEventListener('click', () => void enter()); leaveB.addEventListener('click', () => void leave())
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && stage.dataset.at === 'room' && !live.classList.contains('opened')) void leave() })
+
+// ---- what the hand does, from any of the two places
+for (const b of paints) b.addEventListener('click', () => { wall = b.dataset.wall!; if (room) { room.set.wall = wall as never; room.stage.settle() } keep(); dress(); void enter() })
+sun.addEventListener('input', () => { hour = +sun.value; if (!moving) glide(performance.now()); keep(); dress() }); sun.addEventListener('change', () => void enter())
+play.addEventListener('click', async () => { const on = !turning; halt(!on); await begin(); if (room && room.playing !== on) void room.player.order({ do: 'toggle' }) })
+$<HTMLButtonElement>('[data-do=next]').addEventListener('click', async () => { await enter(); void room?.player.putOn(String((record() + 5) % 12)) })
+sound.addEventListener('click', async () => { if (!room) { await begin(); sound.click() } })
+const later = () => setTimeout(() => { if (!saving) { if (!calm) film(); void begin() } }, 50); if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true })
+halt(calm); dress(); live.inert = true
+// until the photograph and every piece of the label are here, nothing is laid over it. The card builds the room in the first moment, and nothing moves during it. Then the record starts as a motor does, and is at its speed after one second.
+if (!calm) void Promise.all([wait(700), ...all<HTMLImageElement>('.near img').map((i) => i.decode())]).then(() => { root.classList.add('turns'); for (const s of spins) s.currentTime = TURN - 500; turned(0, 100, { duration: 1000, easing: 'cubic-bezier(.333, 0, .667, .333)' }) }).catch(() => {})
 
 // ---- the four scenes: one plays after the other, and each is one click away
 const acts = all<HTMLButtonElement>('.acts button'), films = all<HTMLVideoElement>('.screen video'), still = $<HTMLButtonElement>('.still-it'); let act = 0, here = false, halted = calm

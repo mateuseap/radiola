@@ -1,2 +1,2 @@
 /* Without JavaScript nothing is missing: the picture, the words, and the four scenes said in text. */
-.dock, .live, .screen { display: none !important; } .scene { grid-template-columns: 1fr !important; } .acts span { max-height: none !important; opacity: 1 !important; }
+.dock, .live, .move, .enter, .screen { display: none !important; } .show { height: auto !important; min-height: 0 !important; padding: 60px 0 !important; } .acts { position: static !important; } .acts span { max-height: none !important; opacity: 1 !important; }

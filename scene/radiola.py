@@ -280,7 +280,7 @@ def sky(on):
         h = t.nodes.new('ShaderNodeHueSaturation'); h.inputs['Saturation'].default_value = .25
         t.links.new(c.outputs['Generated'], m.inputs[0]); t.links.new(m.outputs[0], i.inputs[0]); t.links.new(i.outputs[0], h.inputs['Color']); t.links.new(h.outputs[0], b.inputs[0])
 
-def cobogo(n=23, cell=.19):             # four petals in a square, as in the walls of Recife
+def cobogo(n=23, cell=.19, rim=1.2):             # four petals in a square, as in the walls of Recife
     c = bpy.data.curves.new('cobogo', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = .012; c.resolution_u = 12
     def ring(P, hs=None):
         s = c.splines.new('BEZIER'); s.bezier_points.add(len(P) - 1)
@@ -288,7 +288,7 @@ def cobogo(n=23, cell=.19):             # four petals in a square, as in the wal
             b.co = (*q, 0); b.handle_left_type = b.handle_right_type = 'VECTOR' if not hs else 'FREE'
             if hs: b.handle_left = (*hs[i][0], 0); b.handle_right = (*hs[i][1], 0)
         s.use_cyclic_u = True
-    L = n * cell / 2 + 1.2; ring([(-L, -L), (L, -L), (L, L), (-L, L)])
+    L = n * cell / 2 + rim; ring([(-L, -L), (L, -L), (L, L), (-L, L)])
     for i in range(n):
         for j in range(n):
             ox, oy = (i - (n - 1) / 2) * cell, (j - (n - 1) / 2) * cell
@@ -316,8 +316,7 @@ def light(k):
 def camera(name, width, elev, target, dist, res, shift=(0, 0)):
     c = bpy.data.cameras.new(name); o = link(bpy.data.objects.new(name, c)); e = math.radians(elev); t = Vector(target)
     o.location = t + Vector((0, -math.cos(e), math.sin(e))) * dist; o.rotation_euler = (math.radians(90) - e, 0, 0); c.sensor_width = 36; c.sensor_fit = 'HORIZONTAL'; c.lens = 36 * dist / width; c.shift_x, c.shift_y = shift; o['res'] = res; return o
-CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860)),
-        'hero': camera('hero', 2.24, 23, (-.47, Y, .70), 4.6, (2880, 1800))}      # the page: the wall on the left is for the words
+CAMS = {'wide': camera('wide', 1.70, 23, (.015, Y, .665), 4.6, (2880, 1800)), 'tall': camera('tall', .88, 23, (.04, Y, .80), 4.6, (1320, 2860))}
 
 def grid(cam, o, u, v):                # 3x3 that takes (u, v, 1) on a flat thing to the picture, 0 to 1 from the top left
     import numpy as np
@@ -413,13 +412,22 @@ def relight(m):                        # the same lights of the app, in other am
     sun.color = m['sun1']; bulb.color = m['lamp']
 def mix_(a, b, t): return [x + (y - x) * t for x, y in zip(a, b)] if isinstance(a, (list, tuple)) else a + (b - a) * t
 def soft_(t): return t * t * t * (t * (6 * t - 15) + 10)
-# The opening of the page: from the needle to the whole room. It ends exactly on the camera of the app.
-OPEN = {'wide': dict(at=[-.13, -.31, .625], dist=.46, az=-46, el=15, width=.36, shift=[-.25, .09], res=(1600, 1000)), 'tall': dict(at=[-.13, -.31, .625], dist=.50, az=-40, el=22, width=.27, shift=[-.02, .36], res=(780, 1690))}
+# The camera of the page: from the record, close and in the dark, to the whole room. It ends exactly on the camera of the app.
+OPEN = {'wide': dict(az=-25, el=58, width=.42, shift=[-.20, 0], res=(1600, 1000)), 'tall': dict(az=-20, el=58, width=.30, shift=[-.02, .34], res=(780, 1690))}
+GLINT = []
+def glints(q):                         # two lights that only the grooves and the metal see, and one on the record. They leave as the sun comes in.
+    if not GLINT:
+        for at, kind, w, c in (((-.5, .2, .45), 'AREA', 5, (1, .62, .30)), ((.55, .1, .4), 'AREA', 1.3, (.45, .58, 1)), ((.45, -.25, .8), 'SPOT', 6, (1, .70, .42))):
+            l = bpy.data.lights.new('glint', kind); l.color = c; o = link(bpy.data.objects.new('glint', l)); o.location = DISC + Vector(at); o.rotation_euler = (-Vector(at)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False
+            if kind == 'AREA': l.shape = 'RECTANGLE'; l.size, l.size_y = .10, .05; o.visible_diffuse = False
+            else: l.spot_size = math.radians(18); l.spot_blend = 1; l.shadow_soft_size = .05
+            GLINT.append((l, w))
+    for l, w in GLINT: l.energy = w * (1 - q)
 def opening(cam, t, mo):
-    a = OPEN[cam]; w, h_ = a['res']; end = dict(at=[-.47, Y, .70], width=2.24) if cam == 'wide' else dict(at=[.04, Y, .80], width=.88); k = soft_(t); z = soft_(min(1, t * 1.04))
-    lg = lambda x, y, q: math.exp(math.log(x) + (math.log(y) - math.log(x)) * q); n = needle(); at = mix_(a['at'], end['at'], k)
-    pose(at, lg(a['dist'], 4.6, k), a['az'] * (1 - z), a['el'] + (23 - a['el']) * k, lg(a['width'], end['width'], k), mix_(a['shift'], [0, 0], k), lg(1.8, 64, k), mix_(list(n), at, k), a['res'])
-    d = mo['dark']; e = mo['day']; q = min(1, max(0, (t - .05) / .8)); q = q * q * (3 - 2 * q); relight({x: mix_(d[x], e[x], q) for x in ('sky', 'sun1', 'lamp')})
+    a = OPEN[cam]; end = dict(at=[.015, Y, .665], width=1.70) if cam == 'wide' else dict(at=[.04, Y, .80], width=.88); k = soft_(t); z = soft_(min(1, t * 1.04))
+    lg = lambda x, y, q: math.exp(math.log(x) + (math.log(y) - math.log(x)) * q)
+    pose(mix_(list(DISC), end['at'], k), lg(.95, 4.6, k), a['az'] * (1 - z), a['el'] + (23 - a['el']) * k, lg(a['width'], end['width'], k), mix_(a['shift'], [0, 0], k), lg(8, 64, k), mix_(list(DISC), end['at'], k), a['res'])
+    d = mo['dark']; e = mo['day']; q = min(1, max(0, (t - .04) / .8)); q = q * q * (3 - 2 * q); relight({x: mix_(d[x], e[x], q) for x in ('sky', 'sun1', 'lamp')}); glints(q)
 NEEDLE = None
 def needle():                          # where the stylus is now
     bpy.context.view_layer.update(); return arm.matrix_world @ (Vector((.178, -.0035, -.0055)) + Vector((.0395 * math.cos(math.radians(-20)), .0395 * math.sin(math.radians(-20)), -.012)))
@@ -431,21 +439,32 @@ for job in JOBS:
     if k == 'look':                    # look:wide:all  a quick photograph
         setup(CAMS[a[0]], float(os.environ.get('SCALE', .5))); light(a[1]); shoot(f'{OUT}/look-{a[0]}-{a[1]}{os.environ.get("TAG", "")}.jpg', False)
     elif k == 'data': data()
-    elif k == 'open':                  # open:wide:110[:3,20]  the opening, raw light; the last part picks some pictures
+    elif k == 'open':                  # open:wide:102[:3,20]  the move of the camera, 60 pictures a second; the last part picks some pictures
         mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); n = int(a[1]); lb = bpy.data.objects['label']; import time
         opening(a[0], 0, mo); setup(film, float(os.environ.get('SCALE', 1)), spp); S.cycles.adaptive_threshold = .02        # once: preparing costs more than drawing
         for i in ([int(x) for x in a[2].split(',')] if len(a) > 2 else range(n)):
             if os.path.exists(f'{OUT}/open/{a[0]}-{i:03d}.exr') and len(a) < 3: continue
-            t0 = time.time(); opening(a[0], i / (n - 1), mo); lb.rotation_euler = (0, 0, -math.radians(4 * i)); shoot(f'{OUT}/open/{a[0]}-{i:03d}.exr'); print('DONE', i, round(time.time() - t0, 1))
-    elif k == 'door':                  # door:wide:44  the first picture of the page, turning: a loop of one turn
-        mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); n = int(a[1]); lb = bpy.data.objects['label']; vn = bpy.data.objects['disc']
-        for i in range(n):
-            if os.path.exists(f'{OUT}/open/door_{a[0]}-{i:03d}.exr'): continue
-            t = 2 * math.pi * i / n; opening(a[0], 0, mo); lb.rotation_euler = vn.rotation_euler = (math.radians(.16) * math.cos(t), math.radians(.16) * math.sin(t), 0); lb.rotation_euler.z = -t; arm.rotation_euler.y = math.radians(.05) * math.sin(t); setup(film, 1, spp); S.cycles.adaptive_threshold = .02; shoot(f'{OUT}/open/door_{a[0]}-{i:03d}.exr')
+            t0 = time.time(); opening(a[0], i / (n - 1), mo); lb.rotation_euler = (0, 0, -math.radians(10 / 3 * i)); shoot(f'{OUT}/open/{a[0]}-{i:03d}.exr'); print('DONE', i, round(time.time() - t0, 1), flush=True)
+    elif k == 'door':                  # door:wide  the picture at rest, large, as it is and with a white label: the page turns the label by itself
+        mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); set_arm(IN - (IN - END) * .22); opening(a[0], 0, mo); setup(film, float(os.environ.get('SCALE', 1.75)), spp); S.cycles.adaptive_threshold = .008; lb = bpy.data.objects['label']
+        for i in range(2):
+            if i: lb.data.materials[0] = mat('blank', (.8, .8, .8), rough=.5)
+            if not os.path.exists(f'{OUT}/open/door_{a[0]}-{i:03d}.exr'): shoot(f'{OUT}/open/door_{a[0]}-{i:03d}.exr')
+        bpy.context.view_layer.update(); top = Vector((DISC.x, DISC.y, DISC.z + .00012)); json.dump({'grid': grid(film, top + Vector((-LABEL, LABEL, 0)), Vector((2 * LABEL, 0, 0)), Vector((0, -2 * LABEL, 0)))}, open(f'{OUT}/open/door_{a[0]}.json', 'w')); print('DONE door')
+    elif k == 'ledge':                 # a shelf on the wall at dusk, empty: the page stands the records on it
+        mo = json.load(open(f'{A}/art/open.json')); dress(mo['day']); relight(mo['shelf']); bulb_o.hide_render = True; sun.angle = math.radians(1.5)
+        for o in bpy.data.objects:
+            if o.type in ('MESH', 'CURVE') and o.name not in ('wall', 'cobogo'): o.hide_render = True
+        screen.hide_render = True; w = cobogo(4, .33, 5); w.rotation_euler = (math.radians(90), 0, 0); w.visible_camera = w.visible_diffuse = w.visible_glossy = w.visible_transmission = False; Z = 1.55      # one window only, so most of the wall rests
+        w.location = Vector((.66, 0, Z + .52)) + (sun_o.rotation_euler.to_matrix() @ Vector((0, 0, 1))) * 1.5
+        box('ledge', (4.6, .17, .046), (0, -.085, Z - .023), w_h, .004); pose([0, 0, Z + .51], 4.2, 0, 8, 2.7, res=(1600, 1008)); setup(film, float(os.environ.get('SCALE', 1.5)), spp); S.cycles.adaptive_threshold = .01; shoot(f'{OUT}/open/ledge-000.exr')
     elif k == 'needle':                # the picture behind the numbers of the page: the needle at night
         mo = json.load(open(f'{A}/art/open.json')); dress(mo['night']); set_arm(IN - (IN - END) * .3); m = json.loads(os.environ['MACROS'])[0]; pose(*m[:7], needle(), (2000, 1250)); setup(film, float(os.environ.get('SCALE', 1)), spp); S.cycles.adaptive_threshold = .003; S.cycles.adaptive_min_samples = 600; shoot(f'{OUT}/open/needle-000.exr')
     elif k == 'macros':                # tries of the first picture of the film, all in one go
         mo = json.load(open(f'{A}/art/mood.json')); dress(mo); set_arm(IN - (IN - END) * .12)
+        if os.environ.get('NOLAMP'):       # its light stays, the lamp itself leaves the picture
+            for o in bpy.data.objects:
+                if o.name.split('.')[0] in ('lamp base', 'neck', 'shade', 'wire'): o.visible_camera = False
         for n, m in enumerate(json.loads(os.environ['MACROS'])): pose(*m[:7], needle()); setup(film, float(os.environ.get('SCALE', .32))); S.view_settings.exposure = math.log2(mo['exposure']) + m[7]; shoot(f'{OUT}/macro-{n}.jpg', False)
     elif k == 'layer':                 # layer:wide:lamp  the whole picture by one light, without the arm
         show_arm(False); setup(CAMS[a[0]], spp=spp); light(a[1]); shoot(f'{OUT}/{a[0]}-{a[1]}.exr')

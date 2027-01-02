@@ -16,9 +16,9 @@ export const positionOf = (n: Now) => { const p = n.position + (n.playing ? (Dat
 const picture = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src })
 const clock = (h: number | null) => h !== null ? `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}` : new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-export async function createStage(canvas: HTMLCanvasElement, settings: Settings, silence: () => string, base?: string, hero = false) {
+export async function createStage(canvas: HTMLCanvasElement, settings: Settings, silence: () => string, base?: string) {
   await document.fonts.load('600 40px "Jost Variable"').catch(() => 0)
-  const room = await createRoom(canvas, base, hero)
+  const room = await createRoom(canvas, base)
   if (!room) return null
   const deck = createDeck(room.plan.arm.first, room.plan.arm.frames - 1), still = matchMedia('(prefers-reduced-motion: reduce)')
   const scene: Scene = { tints: { sky: [0, 0, 0], sun1: [0, 0, 0], sun2: [0, 0, 0], sun3: [0, 0, 0], lamp: [0, 0, 0], dial: [1, 0.55, 0.22] }, wall: [...WALLS[settings.wall]], exposure: 1.3, power: 0, turn: 0.6, spin: 0, lift: 1, pose: 0, drop: 0, away: 0, ink: [0, 0], wear: 0, full: 0, steam: 0, time: 0 }
