@@ -1,6 +1,6 @@
 # The room
 
-`radiola.py` builds and lights the room in Blender 5.3. `pack.py` turns the raw light into the pictures of `public/scene` (the app) and `site/scene` (the page).
+`radiola.py` builds and lights the room in Blender 5.3. `pack.py` turns the raw light into the pictures of `public/scene` (the app).
 
 Materials, all CC0 from [Poly Haven](https://polyhaven.com), in a folder of your choice (`ASSETS`):
 
@@ -14,6 +14,6 @@ blender -b --factory-startup -P scene/radiola.py -- ASSETS PLATES data layer:wid
 blender -b --factory-startup -P scene/pack.py -- PLATES OUT wide
 ```
 
-The film that opens the page: `open:wide:110` and `open:tall:110`, then `film.py` turns the light into pictures with the same tone curve of the app. They need `ASSETS/art`, the painted things of the demo (cover, label, dial, backs) as PNG and `open.json` with the lights.
+The page: `door:wide door:tall` is the record up close, `open:wide:102 open:tall:102` takes the camera from it to the room, and `ledge` is the empty shelf. `film.py` turns their light into pictures with the same tone curve of the app, and `near.py` writes the first picture, its label and where the label goes (`site/near.json`). They need `ASSETS/art`, the painted things of the demo (cover, label, dial, backs) as PNG and `open.json` with the lights.
 
-Cameras: `wide`, `tall` (narrow windows) and `hero` (the first screen of the page). Lights: `sky`, `sun1`, `sun2`, `sun3`, `lamp`, `dial`. A whole camera takes about ten minutes on a laptop RTX 5060.
+Cameras: `wide` and `tall` (narrow windows). Lights: `sky`, `sun1`, `sun2`, `sun3`, `lamp`, `dial`. A whole camera takes about ten minutes on a laptop RTX 5060.

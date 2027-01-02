@@ -14,7 +14,7 @@ type Picture = TexImageSource
 const DARK: RGB = [0, 0, 0]
 const lit = (c: RGB) => c[0] + c[1] + c[2] > 0.004
 
-export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', hero = false) {
+export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power' })
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null
   const plan: Plan = await (await fetch(base + 'scene.json')).json()
@@ -90,7 +90,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
   }
 
   function place() {
-    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), k = Math.min(window.devicePixelRatio || 1, 2, 2880 / Math.max(w, h)) * sharp, f = frame(w, h, plan, hero && !!plan.hero)
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), k = Math.min(window.devicePixelRatio || 1, 2, 2880 / Math.max(w, h)) * sharp, f = frame(w, h, plan)
     const W = Math.round(w * k), H = Math.round(h * k)
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W; canvas.height = H
@@ -98,7 +98,7 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/', he
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, fbo); gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, room, 0)
     }
     if (!set || set.shape === f.shape) box = f.box
-    void use(f.shape, W / f.box.w <= plan[f.shape]!.size[0] / 2 * 1.04); dirty = true
+    void use(f.shape, W / f.box.w <= plan[f.shape].size[0] / 2 * 1.04); dirty = true
   }
 
   const grid = (u: WebGLUniformLocation | null, g: Grid) => gl.uniformMatrix3fv(u, true, g)
