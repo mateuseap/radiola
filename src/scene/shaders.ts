@@ -60,11 +60,11 @@ vec3 worn(vec3 c, vec2 q, float w) { // a cover that leaves the shelf many times
 void main() {
   vec2 o2 = (v - plat.xy) / plat.zw; bool gone = away > 0. && o2.x > 0. && o2.y > 0. && o2.x < 1. && o2.y < 1.; // the platter with no record on it
   vec3 l = gone ? texture(under, vec2(o2.x, 1. - o2.y)).rgb : roomAt(v), m = texture(mask, v).rgb; l *= mix(vec3(1), wall, m.r);
-  // Behind the words the wall keeps its colour and gives up its extremes, so they can be read at any hour. ink2: how bright it may be, and how dark.
+  // Behind the words the wall keeps its paint and gives up its extremes, so they can be read at any hour. ink2: how bright it may be, and how dark.
   { vec2 mid = words.xy + words.zw * .5, e = max(abs(v - mid) - words.zw * .5, 0.) / vec2(.27, .30); float k = exp(-3.2 * dot(e, e)) * m.r, // no edge: it ends as a shadow does
       y = max(dot(l, vec3(.2126, .7152, .0722)), 1e-5), t = y;
     if (ink2.x > 0.) { float a = ink2.x * .62; t = y < a ? y : a + (ink2.x - a) * (1. - exp((a - y) / (ink2.x - a))); } else if (ink2.y > 0.) t = sqrt(y * y + ink2.y * ink2.y);
-    l *= mix(1., t / y, k); }
+    float q = mix(1., t / y, k); vec3 h = wall * vec3(1.13, .95, 1.03); l = mix(l * q, h / dot(h, vec3(.2126, .7152, .0722)) * y * q, clamp((1. - q) * 1.1, 0., .8)); } // in the shade the light has no colour of its own: only the paint does
   // the record
   vec2 d = (on(disc, v) - .5) * 2.; float r = length(d), a = atan(d.y, d.x), s = a - turn; vec2 dw = fwidth(d);
   if (!gone) l *= mix(1., .6, m.b); // vinyl is black

@@ -6,3 +6,8 @@ gen/schemas/
 .DS_Store
 .tokensave/
 dist-site/
+
+# written and removed by site/make.ts
+site/index.html
+site/404.html
+site/en/

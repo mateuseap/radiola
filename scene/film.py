@@ -10,5 +10,5 @@ def agx(c):
     l = np.maximum(c @ np.array([.2126, .7152, .0722], 'f4'), 0)[..., None] ** 1.16; c = np.maximum(c, 0) ** 1.16; return np.clip((l + 1.2 * (c - l)) @ B, 0, 1)
 for f in sorted(glob.glob(f'{IN}/{pre}-*.exr')):
     i = bpy.data.images.load(f); i.colorspace_settings.name = 'Non-Color'; w, h = i.size; x = np.empty(w * h * 4, 'f4'); i.pixels.foreach_get(x); bpy.data.images.remove(i); x = agx(x.reshape(h, w, 4)[::-1, :, :3] * float(ex))
-    x = x + (np.random.default_rng(1).random(x.shape[:2])[..., None] - .5) * 1.6 / 255; subprocess.run(['magick', '-size', f'{w}x{h}', '-depth', '8', 'rgb:-', f'{OUT}/{os.path.basename(f)[:-4]}.png'], input=(np.clip(x, 0, 1) * 255 + .5).astype('u1').tobytes(), check=True)
+    x = x + (np.random.default_rng(1).random(x.shape[:2])[..., None] - .5) * 1.6 / 255; subprocess.run(['magick', '-size', f'{w}x{h}', '-depth', '8', 'rgb:-', '-define', 'png:compression-level=1', f'{OUT}/{os.path.basename(f)[:-4]}.png'], input=(np.clip(x, 0, 1) * 255 + .5).astype('u1').tobytes(), check=True)
 print('FILM', pre, 'done')

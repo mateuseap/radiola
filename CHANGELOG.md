@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.2
+
+- The shade behind the lyrics is a shade again. With the lamp on or at dusk it was a brown patch on the wall; now only the paint keeps its colour there, and the words read as well as before.
+- The room is handed to the graphics card one photograph at a time, so the rest of the screen does not stop while it opens.
+
 ## 1.1.1
 
 - The arm no longer vanishes for an instant on its way to the record, nor fades at some moments of the song.
