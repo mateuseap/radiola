@@ -55,7 +55,8 @@ export async function createRoom(canvas: HTMLCanvasElement, base = '/scene/') {
     }
     return createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(width ? { resizeWidth: width, resizeQuality: 'high' } : {}) })
   }
-  const load = async (name: string, mips = true, width?: number) => { const p = await picture(name, width), t = texture(mips); fill(t, p, mips); p.close(); return t }
+  let last_ = Promise.resolve() // one photograph goes to the card at a time, with a pause between two, so what moves around the room does not stop
+  const load = async (name: string, mips = true, width?: number) => { const p = await picture(name, width); await (last_ = last_.then(() => new Promise((f) => setTimeout(f, 4)))); const t = texture(mips); fill(t, p, mips); p.close(); return t }
 
   // ---- what the app paints
   const paint = { cover: texture(true), next: texture(true), label: texture(true), back: texture(true), dial: texture(true) }

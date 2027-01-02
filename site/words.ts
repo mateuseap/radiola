@@ -3,9 +3,9 @@ export const SITE = 'https://radiola.lab.mateuseap.com', REPO = 'https://github.
 const pt = {
   lang: 'pt-BR', og: 'pt_BR', path: '/', other: { path: '/en/', text: 'English', lang: 'en' },
   title: 'Radiola: toca-discos no desktop para Spotify e outros players', about: 'App grátis e aberto para o segundo monitor: mostra num toca-discos o que está tocando no Spotify, no YouTube Music ou em qualquer player. Linux, Windows e macOS.',
-  alt: 'De perto, um disco girando na radiola antes do amanhecer, com a luz do sol entrando por um cobogó', skip: 'Pular para o conteúdo', code: 'Código', down: 'Baixar',
+  alt: 'De perto e no escuro, um disco de vinil girando na radiola, com a luz correndo pelos sulcos', skip: 'Pular para o conteúdo', code: 'Código', down: 'Baixar',
   h1: ['Uma radiola', 'para o que toca no seu computador.'], lead: 'Um toca-discos aconchegante para deixar aberto no segundo monitor.',
-  get: (s: string) => `Baixar para ${s}`, others: 'Outros sistemas', free: 'Grátis, de código aberto, sem conta.',
+  get: (s: string) => `Baixar para ${s}`, enter: 'Entrar na sala', leave: 'Ver de perto', others: 'Outros sistemas', free: 'Grátis, de código aberto, sem conta.',
   dock: { name: 'Mexa na sala', play: 'Girar o disco', pause: 'Parar o disco', next: 'Trocar o disco', wall: 'Cor da parede', light: 'Hora do dia', sound: 'Ligar o som', quiet: 'Desligar o som' },
   walls: ['Cal', 'Barro', 'Mata', 'Mar', 'Sol', 'Noite'],
   show: { h: 'Veja acontecer.', stop: 'Pausar o vídeo', go: 'Continuar o vídeo', list: [
@@ -23,9 +23,9 @@ export type Words = Omit<typeof pt, 'path' | 'lang' | 'og'> & { path: string; la
 const en: Words = {
   lang: 'en', og: 'en_US', path: '/en/', other: { path: '/', text: 'Português', lang: 'pt-BR' },
   title: 'Radiola: a desktop record player for Spotify and other players', about: 'Free, open source app for your second monitor. It shows what is playing in Spotify, YouTube Music or any player on a record player. Linux, Windows and macOS.',
-  alt: 'Up close, a record spinning on the radiola before sunrise, with sunlight coming through a cobogó', skip: 'Skip to the content', code: 'Code', down: 'Download',
+  alt: 'Up close and in the dark, a vinyl record spinning on the radiola, with light running along the grooves', skip: 'Skip to the content', code: 'Code', down: 'Download',
   h1: ['A record player', 'for what your computer is playing.'], lead: 'A cosy turntable to leave open on your second monitor.',
-  get: (s) => `Download for ${s}`, others: 'Other systems', free: 'Free, open source, no account.',
+  get: (s) => `Download for ${s}`, enter: 'Step into the room', leave: 'See it up close', others: 'Other systems', free: 'Free, open source, no account.',
   dock: { name: 'Play with the room', play: 'Spin the record', pause: 'Stop the record', next: 'Change the record', wall: 'Colour of the wall', light: 'Hour of the day', sound: 'Turn the sound on', quiet: 'Turn the sound off' },
   walls: ['Lime', 'Clay', 'Forest', 'Sea', 'Sun', 'Night'],
   show: { h: 'Watch it happen.', stop: 'Pause the video', go: 'Go on with the video', list: [

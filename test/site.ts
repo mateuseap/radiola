@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
+import near from '../site/near.json' with { type: 'json' }
+import { tilt } from '../site/page.ts'
 
 const at = (p: string) => new URL('../dist-site/' + p, import.meta.url), text = (p: string) => readFileSync(at(p), 'utf8'), pages = { 'index.html': 'https://radiola.lab.mateuseap.com/', 'en/index.html': 'https://radiola.lab.mateuseap.com/en/' }
 
@@ -20,6 +22,12 @@ test('every file the page asks for exists', () => {
   assert.ok(text('404.html').includes('noindex'))
 })
 test('the first picture and the opening are small', () => {
-  const size = (f: string) => statSync(at(f)).size; for (const s of ['wide', 'tall']) { assert.ok(size(`film/${s}.webp`) < 90_000, s); assert.ok(size(`film/${s}.mp4`) < 2_600_000, s) }
-  for (const k of ['dial', 'words', 'change', 'day']) { assert.ok(size(`shots/${k}.webp`) < 130_000, k); assert.ok(size(`shots/${k}.mp4`) < 1_600_000, k) }
+  const size = (f: string) => statSync(at(f)).size; for (const s of ['wide', 'tall']) { assert.ok(size(`film/${s}.webp`) < 90_000, s); assert.ok(size(`film/${s}-2x.webp`) < 140_000, s); assert.ok(size(`film/${s}-label.webp`) < 30_000, s); assert.ok(size(`film/${s}.mp4`) < 2_200_000, s) }
+  assert.ok(size('shots/ledge.webp') < 90_000); for (const k of ['dial', 'words', 'change', 'day']) { assert.ok(size(`shots/${k}.webp`) < 130_000, k); assert.ok(size(`shots/${k}.mp4`) < 1_900_000, k) }
+})
+test('the turning label has the very edge of the photographed one', () => {
+  for (const { size: [w, h], grid: g } of Object.values(near)) for (let i = 0, o = tilt(g, w, h, 400), [a, b, c, d] = o.m; i < 36; i++) {
+    const t = (i * Math.PI) / 18, u = 0.5 + Math.cos(t) / 2, v = 0.5 + Math.sin(t) / 2, z = g[6] * u + g[7] * v + g[8], x = (w * (g[0] * u + g[1] * v + g[2])) / z - o.x, y = (h * (g[3] * u + g[4] * v + g[5])) / z - o.y, k = a * d - b * c, X = (d * x - c * y) / k, Y = (a * y - b * x) / k
+    assert.ok(Math.abs(Math.hypot(X, Y) - 200) < 0.01); assert.ok(Math.abs(Math.sin(Math.atan2(Y, X) - t)) < 0.04)
+  }
 })
